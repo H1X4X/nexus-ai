@@ -4,6 +4,28 @@ This document records the v2 upgrade applied to the original single-page prototy
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
 
+## v6.10.0 – a fixed timestep
+
+The render loop called `updateSim(dt * state.speed)` with `dt` capped at 0.05 s,
+so the integrator stepped with whatever the frame and preset happened to give:
+up to 0.2 s at 4× on a 20 fps display, and 8.3 ms in slow motion. Separation
+steering, the 0.45/0.8/1.0 lookahead probes, yaw-rate limits and the landing
+flare all sample the world once per call, so the same manoeuvre could come out
+differently depending on the speed button and the machine it ran on.
+
+- **Fixed step** (`simStep` 1/60, `maxSubsteps` 12): `droneSystem.advance(dt,
+speed, stepFn)` accumulates real time × speed and runs whole steps. 4× now buys
+four times the simulated seconds instead of four times the timestep, and frame
+rate no longer enters the physics.
+- **Bounded catch-up**: one frame may run at most `maxSubsteps`; a stall or a
+background tab drops simulated time rather than queueing a backlog that then
+runs at once. 12 steps covers the 0.05 s `dt` cap at 4×.
+- **Paused step** now advances exactly one fixed step (was 1/30 s).
+- **Tests**: one second of wall time is 60 steps at both 30 fps and 144 fps, 4×
+buys 4× the steps, a 5 s stall is clamped and leaves no backlog, 1× and 4× fly
+a recalled aircraft to bit-identical positions/heading/mode, and 20 fps and
+120 fps land it in exactly the same spot.
+
 ## v6.9.1 – a parking plan on the pads
 
 A full recall used to spread aircraft over a 3.6 × 3.6 m box around each post,

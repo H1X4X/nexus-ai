@@ -350,6 +350,69 @@ test("a recalled aircraft parks in its own slot on the deck", () => {
   assert.equal(sys.landingSurface(d.pos.x, d.pos.z), sys.config.padTop, "the slot must be on the deck");
 });
 
+test("the loop consumes whole fixed steps whatever the frame time or speed", () => {
+  const sys = makeSystem();
+  let calls = 0;
+  const count = () => { calls++; };
+  for (let i = 0; i < 30; i++) sys.advance(1 / 30, 1, count);
+  assert.equal(calls, 60, "one second at 30 fps is 60 fixed steps");
+  calls = 0;
+  sys.stepAccumulator = 0;
+  for (let i = 0; i < 144; i++) sys.advance(1 / 144, 1, count);
+  assert.equal(calls, 60, "one second at 144 fps is the same 60 fixed steps");
+  calls = 0;
+  sys.stepAccumulator = 0;
+  for (let i = 0; i < 60; i++) sys.advance(1 / 60, 4, count);
+  assert.equal(calls, 240, "4x buys four times the simulated seconds, not bigger steps");
+  calls = 0;
+  sys.stepAccumulator = 0;
+  assert.equal(sys.advance(5, 1, count), sys.config.maxSubsteps, "a stalled frame is bounded");
+  assert.equal(sys.advance(1 / 60, 1, count), 1, "and leaves no backlog behind");
+});
+
+function flyRecall(sys, state, frameDt, speed, maxFrames) {
+  const step = (h) => {
+    state.time += h;
+    sys.updateAutonomy(h, state);
+  };
+  for (let i = 0; i < maxFrames; i++) sys.advance(frameDt, speed, step);
+}
+
+function recalledAircraft(frameDt, speed = 1) {
+  const sys = makeSystem();
+  const state = makeState();
+  const d = sys.createDrones(12, features, state)[3];
+  d.connected = true;
+  d.battery = 90;
+  d.pos = { x: 40, y: 9, z: -40 };
+  sys.recallAll(state);
+  flyRecall(sys, state, frameDt, speed, Math.ceil(120 / frameDt));
+  return { d, sys };
+}
+
+test("the speed preset does not change how the aircraft flies", () => {
+  const oneX = recalledAircraft(1 / 60, 1);
+  const fourX = recalledAircraft(1 / 60, 4);
+  assert.ok(Math.abs(oneX.d.pos.x - fourX.d.pos.x) < 1e-6, "x must match, " + oneX.d.pos.x.toFixed(4) + " vs " + fourX.d.pos.x.toFixed(4));
+  assert.ok(Math.abs(oneX.d.pos.z - fourX.d.pos.z) < 1e-6, "z must match");
+  assert.ok(Math.abs(oneX.d.pos.y - fourX.d.pos.y) < 1e-6, "altitude must match");
+  assert.equal(oneX.d.heading, fourX.d.heading);
+  assert.equal(oneX.d.autonomyMode, fourX.d.autonomyMode);
+});
+
+test("frame rate does not change where a recalled aircraft lands", () => {
+  const coarse = recalledAircraft(1 / 20);
+  const fine = recalledAircraft(1 / 120);
+  assert.equal(coarse.d.landed, true, "the 20 fps run must land");
+  assert.equal(fine.d.landed, true, "the 120 fps run must land");
+  const off = Math.hypot(coarse.d.pos.x - fine.d.pos.x, coarse.d.pos.z - fine.d.pos.z);
+  assert.ok(off < 1e-6, "both frame rates park in the same place, off by " + off.toFixed(4));
+  assert.equal(coarse.d.pos.y, fine.d.pos.y);
+  assert.equal(coarse.d.heading, fine.d.heading);
+  assert.equal(coarse.d.obstacleState, "parked");
+  assert.equal(fine.d.obstacleState, "parked");
+});
+
 test("emergency descent lands a failed aircraft and stops it", () => {
   const sys = makeSystem();
   const state = makeState();

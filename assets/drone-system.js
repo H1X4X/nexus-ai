@@ -62,6 +62,11 @@
     parkSlots: 6,
     parkRadius: 1.62,
     padApproach: 0.4,
+    // Fixed integration step. Real time is accumulated and consumed in whole
+    // steps of this size, so the physics is the same at 1× and 4× and does not
+    // depend on the display's frame rate. maxSubsteps bounds one frame.
+    simStep: 1 / 60,
+    maxSubsteps: 12,
     surveySeconds: 1.6,
     windDrift: 0.32,
     // Airframe dynamics. The aircraft is a mass with limits, not a cursor:
@@ -125,6 +130,7 @@
       this.state = options.state || null;
 
       this.taskSeq = 0;
+      this.stepAccumulator = 0;
     }
 
     get cfg() {
@@ -817,6 +823,34 @@
           f.r = f.baseR;
         }
       }
+    }
+
+    // Fixed-timestep advance. Real time is scaled by the speed preset and then
+    // consumed in whole steps, so 4× flies the same dynamics as 1× (it just
+    // buys more simulated seconds per real second) and a 20 fps display flies
+    // the same aircraft as a 120 fps one. One frame may only run maxSubsteps
+    // steps: a stall or a background tab drops simulated time instead of
+    // queueing a backlog that would then run at once.
+    advance(dt, speed = 1, stepFn = null, state = this.state) {
+      const step = this.config.simStep;
+      const maxSteps = Math.max(1, this.config.maxSubsteps || 1);
+      const scale = Math.max(0, Number(speed) || 0);
+      const run = typeof stepFn === "function"
+        ? stepFn
+        : (h) => this.updateAutonomy(h, state);
+      const budget = step * maxSteps;
+      this.stepAccumulator = (this.stepAccumulator || 0) +
+        Math.max(0, Number(dt) || 0) * scale;
+      if (this.stepAccumulator > budget) this.stepAccumulator = budget;
+      let steps = 0;
+      // The epsilon keeps float drift from swallowing the step that lands
+      // exactly on a frame boundary (1/30 s is not 2/60 s in binary).
+      while (this.stepAccumulator + 1e-9 >= step && steps < maxSteps) {
+        run(step);
+        this.stepAccumulator -= step;
+        steps++;
+      }
+      return steps;
     }
 
     updateAutonomy(dt, state = this.state) {

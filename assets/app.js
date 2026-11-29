@@ -166,6 +166,8 @@
     parkSlots: 6,
     parkRadius: 1.62,
     padApproach: 0.4,
+    simStep: 1 / 60,
+    maxSubsteps: 12,
     surveySeconds: 1.6,
     windDrift: 0.32,
     enduranceDrain: 0.052,
@@ -3117,7 +3119,8 @@
       state.paused = true;
       updatePauseButton();
     }
-    updateSim(1 / 30);
+    // One step of the pause control is one fixed integration step.
+    updateSim(droneSystem.config.simStep);
     render(performance.now() / 1000);
     updateUI(true);
   }
@@ -8261,7 +8264,9 @@
       requestAnimationFrame(frame);
       return;
     }
-    if (!state.paused) updateSim(dt * state.speed);
+    // The speed preset buys more simulated seconds per real second, not bigger
+    // integration steps: droneSystem.advance() accumulates and runs whole steps.
+    if (!state.paused) droneSystem.advance(dt, state.speed, updateSim, state);
     if (state.stageOnScreen) {
       updateCamera(dt);
       render(now / 1000);
