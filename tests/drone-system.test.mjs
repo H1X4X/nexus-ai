@@ -462,6 +462,24 @@ test("a grounded aircraft lifts for a task and can be handed back its route", ()
   assert.equal(d.taskQueue.length, 3);
 });
 
+test("a tasked aircraft is marked off its lane until it resumes", () => {
+  const sys = makeSystem();
+  const state = makeState();
+  const d = sys.createDrones(4, features, state)[2];
+  assert.equal(d.operatorTask, null, "a planned mission is not an operator task");
+  sys.dispatchTo(d, { x: 3, z: 4 }, features[1]);
+  assert.equal(d.operatorTask.featureId, "F2");
+  assert.equal(d.operatorTask.mission, "inspect F2");
+  assert.equal(sys.buildFleetSummary([d])[0].operatorTask, "inspect F2");
+  sys.resumeMission(d);
+  assert.equal(d.operatorTask, null, "resuming clears the off-route mark");
+  assert.equal(sys.buildFleetSummary([d])[0].operatorTask, null);
+  sys.dispatchTo(d, { x: 0, z: 0 }, null);
+  assert.ok(d.operatorTask, "a ground task marks it too");
+  sys.setMission(d, "area scan", [{ x: 0, z: 0 }]);
+  assert.equal(d.operatorTask, null, "any planned mission clears the mark");
+});
+
 test("outcomes turn the counters into a verdict", () => {
   const sys = makeSystem();
   const state = makeState({ time: 20 });

@@ -4,6 +4,21 @@ This document records the v2 upgrade applied to the original single-page prototy
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
 
+## v6.13.0 – who is off their lane
+
+Tasking an aircraft gave it a new mission, but nothing said it had left the
+fleet's planned coverage — the fleet list still read `G2 · delayed` or `2 hops`,
+and the inspector tag still said `MESHED`.
+
+- **`d.operatorTask`** on each aircraft records `{ mission, featureId }` while it
+  is on an operator task. `setMission` clears it, so resuming, re-planning or
+  reassigning a lane removes the mark automatically; `buildFleetSummary` exposes
+  it for the export.
+- **Fleet list**: a tasked aircraft is labelled `tasked` in cyan, ahead of the
+  leader/group/hop labels and behind `offline`.
+- **Inspector**: the tag reads `TASKED` (cyan) and a `Lane · off route · tasked by
+  operator` row appears under `Mission`, which also turns amber.
+
 ## v6.12.0 – operator tasking
 
 Until now the operator could only break things: recall, isolate, fail, restore.

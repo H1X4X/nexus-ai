@@ -2445,6 +2445,7 @@ html.js-anim .reveal.is-visible { opacity: 1; transform: none; }
   text-overflow: ellipsis;
 }
 .fleet-state.leader { color: var(--amber); }
+.fleet-state.tasked { color: var(--cyan-2); }
 .fleet-state.failed { color: var(--red); }
 
 /* ---------- faults ---------- */
@@ -2978,6 +2979,7 @@ html.js-anim .reveal.is-visible { opacity: 1; transform: none; }
 }
 .inspector-tag.leader { border-color: rgba(251, 191, 36, 0.4); color: var(--amber); }
 .inspector-tag.failed { border-color: rgba(251, 113, 133, 0.4); color: var(--red); }
+.inspector-tag.tasked { border-color: rgba(103, 232, 249, 0.4); color: var(--cyan-2); }
 
 .inspector-rows { display: grid; gap: 1px; margin-bottom: 12px; }
 .inspector-rows > div {

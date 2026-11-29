@@ -1568,6 +1568,9 @@
       if (d.failed) {
         label = "offline";
         stateClass += " failed";
+      } else if (d.operatorTask) {
+        label = "tasked";
+        stateClass += " tasked";
       } else if (d.leader) {
         label = "leader · G" + d.group;
         stateClass += " leader";
@@ -1812,13 +1815,15 @@
       (d.failed ? "lost node" : d.leader ? "local coordinator" : "edge node") +
       (g ? " · group " + g.id : "") +
       "</small></div>" +
-      '<span class="inspector-tag ' + (d.failed ? "failed" : d.leader ? "leader" : "") + '">' +
-      (d.failed ? "OFFLINE" : d.leader ? "LEADER" : d.connected ? "MESHED" : "DELAYED") +
+      '<span class="inspector-tag ' +
+      (d.failed ? "failed" : d.operatorTask ? "tasked" : d.leader ? "leader" : "") + '">' +
+      (d.failed ? "OFFLINE" : d.operatorTask ? "TASKED" : d.leader ? "LEADER" : d.connected ? "MESHED" : "DELAYED") +
       "</span></div>" +
       '<dl class="inspector-rows">' +
       row("Identity", d.identity + (d.trusted ? " · verified" : " · revoked"), d.trusted ? "ok" : "bad") +
       row("AI level", d.leader ? "drone + group coordinator" : "drone AI · local safety", "") +
-      row("Mission", d.mission || "unassigned", "") +
+      row("Mission", d.mission || "unassigned", d.operatorTask ? "warn" : "") +
+      (d.operatorTask ? row("Lane", "off route · tasked by operator", "warn") : "") +
       row("Flight mode", AUTONOMY_MODES.find((m) => m.id === d.autonomyMode)?.label || d.autonomyMode || "unknown", "") +
       row("Waypoint", d.waypoints && d.waypoints.length ? (d.wpIndex % d.waypoints.length) + 1 + " / " + d.waypoints.length : "none", "") +
       row("Heading", Math.round((d.heading * 180 / Math.PI + 360) % 360) + "° · FOV " + CFG.sensorFov + "°", "") +
@@ -1880,7 +1885,7 @@
     const d = state.drones.find((x) => x.id === id);
     if (!d) return "missing";
     const lastObs = state.observations.slice().reverse().find((o) => o.source === id);
-    return [d.failed, d.connected, d.hops, d.group, d.leader, Math.round(d.battery), Math.round(d.obsAge), d.trusted, d.safetyMode, lastObs ? lastObs.id : "", d.mission, d.autonomyMode, d.wpIndex, d.obstacleState, d.bufferedObservations].join(",");
+    return [d.failed, d.connected, d.hops, d.group, d.leader, Math.round(d.battery), Math.round(d.obsAge), d.trusted, d.safetyMode, lastObs ? lastObs.id : "", d.mission, d.autonomyMode, d.wpIndex, d.obstacleState, d.operatorTask ? d.operatorTask.mission : "", d.bufferedObservations].join(",");
   }
 
   function row(label, value, tone) {

@@ -217,6 +217,9 @@
 
     setMission(d, mission, waypoints, startIndex = 0) {
       if (!d) return;
+      // Any planned mission replaces an operator task, so the off-route mark
+      // lives exactly as long as the task does.
+      d.operatorTask = null;
       d.mission = mission || "unassigned";
       d.waypoints = ensureArray(waypoints).slice();
       d.wpIndex = startIndex % Math.max(1, d.waypoints.length);
@@ -309,10 +312,11 @@
         : { x, z, type: "scan", hold: 5, leg: 0 };
       const mission = feature ? "inspect " + (feature.label || feature.id || "hazard") : "manual task";
       this.setMission(d, mission, [waypoint], 0);
+      d.operatorTask = { mission, featureId: feature ? feature.id || null : null };
       const grounded = d.landed || d.autonomyMode === "hold" ||
         d.autonomyMode === "landing" || d.autonomyMode === "failed";
       this.setAutonomyMode(d, grounded ? "takeoff" : "route");
-      return { mission, waypoint, grounded };
+      return { mission, waypoint, grounded, operatorTask: d.operatorTask };
     }
 
     // Hand the aircraft back to its planned lane after a task.
@@ -342,6 +346,7 @@
           safetyMode: "nominal",
           idx: i,
           mission: "area scan",
+          operatorTask: null,
           waypoints: [],
           taskQueue: [],
           wpIndex: 0,
@@ -1155,6 +1160,7 @@
         airspeed: Math.round((d.airspeed || 0) * 10) / 10,
         bank: Math.round((d.bank || 0) * 180 / Math.PI),
         trafficConflicts: d.trafficConflicts || 0,
+        operatorTask: d.operatorTask ? d.operatorTask.mission : null,
         buffered: ensureArray(d.localQueue).length,
         connected: !!d.connected,
         trusted: !!d.trusted,
