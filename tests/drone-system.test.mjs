@@ -263,6 +263,55 @@ test("close traffic triggers a committed evasive manoeuvre", () => {
   assert.ok(gap > 1.4, "aircraft should separate, gap " + gap.toFixed(2));
 });
 
+test("landing flares, touches down and reports the compression", () => {
+  const sys = makeSystem();
+  const state = makeState();
+  const [d] = sys.createDrones(1, features, state);
+  d.connected = true;
+  d.autonomyMode = "landing";
+  d.modeTime = 1;
+  d.heading = 0.4;
+  d.pos = { x: -30, y: 12, z: 30 };
+  d.vel = { x: 0.8, y: 0, z: 0 };
+  d.bank = 0.4;
+  d.pitch = -0.2;
+  let lowest = Infinity;
+  let maxWash = 0;
+  for (let i = 0; i < 900 && !d.landed; i++) {
+    state.time += 1 / 30;
+    sys.updateAutonomy(1 / 30, state);
+    maxWash = Math.max(maxWash, d.downwash);
+    if (d.pos.y < 2.4) lowest = Math.min(lowest, -d.vel.y);
+  }
+  assert.equal(d.landed, true, "the aircraft must reach the pad");
+  assert.equal(d.autonomyMode, "hold");
+  assert.ok(d.touchdown > 0, "touchdown compression must be reported");
+  assert.ok(d.sinkRate < 0.35, "contact happens near the flare sink rate, got " + d.sinkRate.toFixed(2));
+  assert.equal(d.bank, 0);
+  assert.equal(d.pitch, 0);
+  assert.ok(lowest < 0.4, "descent must flare, got " + lowest.toFixed(2) + " m/s");
+  assert.ok(maxWash > 0.2, "rotor wash must build on the way down, got " + maxWash.toFixed(2));
+  assert.ok(d.pos.y < 0.4, "parked height must sit on the clearance");
+});
+
+test("emergency descent lands a failed aircraft and stops it", () => {
+  const sys = makeSystem();
+  const state = makeState();
+  const [d] = sys.createDrones(1, features, state);
+  d.failed = true;
+  d.pos = { x: -30, y: 6, z: 30 };
+  d.vel = { x: 1.2, y: 0, z: -0.5 };
+  for (let i = 0; i < 900 && !d.landed; i++) {
+    state.time += 1 / 30;
+    sys.updateAutonomy(1 / 30, state);
+  }
+  assert.equal(d.landed, true, "a failed aircraft still lands itself");
+  assert.equal(d.vel.x, 0);
+  assert.equal(d.vel.z, 0);
+  assert.equal(d.vel.y, 0);
+  assert.equal(d.obstacleState, "parked");
+});
+
 test("lookahead steering sees a structure before the nose reaches it", () => {
   const buildings = [{ x: 5, z: 0, w: 6, d: 6, h: 8 }];
   const sys = makeSystem({ buildings: () => buildings, heightAt: () => 0 });

@@ -4,6 +4,28 @@ This document records the v2 upgrade applied to the original single-page prototy
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
 
+## v6.9.0 – a real landing
+
+RTL and emergency descent used to fly down at the descent rate until the
+airframe hit the clearance, then flip straight to hold. This release gives the
+last few metres a landing.
+
+- **Flare** (`land`): below `flareHeight` (2.2 m) the requested sink falls off
+linearly from `descentRate` to `touchdownSink` (0.3 m/s), so the aircraft
+kisses the pad instead of arriving at cruise descent speed.
+- **Touchdown** (`touchDown`): contact at the clearance levels the airframe
+(zero bank/pitch), zeroes residual velocity, and records a `touchdown` impulse
+that decays over a few tenths of a second.
+- **Skid dip**: the 3D model drops by `touchdown` and recovers, reading as gear
+compression rather than a snap.
+- **Downwash dust**: `downwash` scales with descent rate and proximity, and
+drives a soft dust sheet on the pad that expands and fades as the props unwind.
+- **Prop spin-down**: rotor speed and disc opacity now ease to zero once the
+aircraft is parked or failed, and spin back up when it is re-tasked off the pad
+(`setAutonomyMode` clears `landed` on departure).
+- **Parked state**: `obstacleState` reports `parked`, and a failed aircraft now
+lands through the same flare path instead of a separate hard-coded descent.
+
 ## v6.8.1 – airframes fly their attitude
 
 v6.8.0 computed bank and pitch but the models still leaned from per-frame

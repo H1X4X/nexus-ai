@@ -158,6 +158,9 @@
     obstacleMargin: 1,
     takeoffSeconds: 2.4,
     landingSeconds: 2.2,
+    landingClearance: 0.12,
+    flareHeight: 2.2,
+    touchdownSink: 0.3,
     surveySeconds: 1.6,
     windDrift: 0.32,
     enduranceDrain: 0.052,
@@ -6007,11 +6010,18 @@
       const sweep = new THREE.Line(scanLineGeo, new THREE.LineBasicMaterial({
         color: 0xa5f3fc, transparent: true, opacity: 0.5, depthWrite: false
       }));
-      scanGroup.add(cone, foot, sweep);
+      // rotor downwash: a soft wash of dust kicked off the pad on landing
+      const dust = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
+        map: T.glowTex, color: 0xcfc0a4, transparent: true, opacity: 0,
+        depthWrite: false, blending: THREE.AdditiveBlending
+      }));
+      dust.rotation.x = -Math.PI / 2;
+      dust.visible = false;
+      scanGroup.add(cone, foot, sweep, dust);
       droneViews.push({
         d, grp: air.grp, bodyMat: air.bodyMat, statusMat: air.statusMat, glow: air.glow,
         ring: air.ring, hit: air.hit, rotors: air.rotors, blurs: air.blurs, strobeMat: air.strobeMat,
-        cone, foot, sweep, scanPhase: d.idx * 1.3
+        cone, foot, sweep, dust, spin: 1, scanPhase: d.idx * 1.3
       });
     }
 
@@ -6301,7 +6311,8 @@
     // drones + their ground-scanning sensor sweeps
     for (const view of (T.droneViews || [])) {
       const d = view.d;
-      view.grp.position.set(d.pos.x, d.pos.y, d.pos.z);
+      // a touchdown dips the skids into the pad for a moment before it settles
+      view.grp.position.set(d.pos.x, d.pos.y - 0.1 * (d.touchdown || 0), d.pos.z);
       // attitude straight from the flight model: the nose (+z in model space)
       // follows heading, pitch tilts it into the acceleration, bank leans it into
       // the turn. Heading is measured from +x toward +z, hence the quarter turn.
@@ -6333,10 +6344,12 @@
         view.glow.material.color.setHex(0xfbbf24);
         view.glow.material.opacity = 0.38;
       }
-      // spinning props and a soft rotor disc; a lost drone's props stop
-      if (!d.failed) {
-        for (const r of view.rotors) r.mesh.rotation.y += 0.48 * r.dir;
-        for (const b of view.blurs) b.mesh.rotation.z += 0.012 * b.dir;
+      // props spin while the aircraft holds thrust and unwind once it is parked
+      view.spin = lerp(view.spin, d.failed || d.landed ? 0 : 1, 0.055);
+      for (const r of view.rotors) r.mesh.rotation.y += 0.48 * r.dir * view.spin;
+      for (const b of view.blurs) {
+        b.mesh.rotation.z += 0.012 * b.dir * view.spin;
+        b.mesh.visible = view.spin > 0.03;
       }
       if (view.strobeMat) {
         const strobe = d.failed ? 0.12 : (Math.sin(t * 5.4 + d.idx * 1.7) > 0.55 ? 1 : 0.16);
@@ -6360,6 +6373,16 @@
       view.sweep.position.set(d.pos.x, apexY, d.pos.z);
       view.sweep.scale.set(scanR, scanH, scanR);
       view.sweep.rotation.y = view.scanPhase;
+      // rotor wash: dust kicks out from the pad as the aircraft settles
+      const wash = d.downwash || 0;
+      view.dust.visible = wash > 0.02;
+      if (view.dust.visible) {
+        const spread = 1.1 + (1 - wash) * 2.4;
+        view.dust.position.set(d.pos.x, groundY + 0.07, d.pos.z);
+        view.dust.rotation.z = d.idx * 1.1 + t * 0.5;
+        view.dust.scale.setScalar(spread * (1 + 0.04 * Math.sin(t * 6 + d.idx)));
+        view.dust.material.opacity = Math.min(0.5, wash * 0.6) * (0.85 + 0.15 * Math.sin(t * 8 + d.idx));
+      }
       const selected = state.selected === d.id;
       const pulse = 0.5 + 0.5 * Math.sin(t * 2.2 + d.idx);
       view.ring.material.opacity = selected ? 0.7 : 0;

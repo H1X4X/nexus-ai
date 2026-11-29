@@ -48,6 +48,11 @@
     obstacleMargin: 1,
     takeoffSeconds: 2.4,
     landingSeconds: 2.2,
+    // Landing envelope: the last couple of metres are flown as a flare, so the
+    // aircraft kisses the pad at touchdownSink instead of at full descent rate.
+    landingClearance: 0.12,
+    flareHeight: 2.2,
+    touchdownSink: 0.3,
     surveySeconds: 1.6,
     windDrift: 0.32,
     // Airframe dynamics. The aircraft is a mass with limits, not a cursor:
@@ -260,6 +265,10 @@
         d.airspeed = 0;
         d.bank = 0;
         d.pitch = 0;
+        d.landed = false;
+        d.touchdown = 0;
+        d.downwash = 0;
+        d.sinkRate = 0;
         d.avoidSide = d.idx % 2 ? 1 : -1;
         d.evadeUntil = 0;
         d.localQueue = [];
@@ -320,6 +329,10 @@
           airspeed: 0,
           bank: 0,
           pitch: 0,
+          landed: false,
+          touchdown: 0,
+          downwash: 0,
+          sinkRate: 0,
           avoidSide: i % 2 ? 1 : -1,
           evadeUntil: 0,
           trafficConflicts: 0
@@ -335,6 +348,8 @@
       if (!d || d.autonomyMode === mode) return;
       d.autonomyMode = mode;
       d.modeTime = 0;
+      // Leaving the pad spins the props back up; only parked modes stay grounded.
+      if (mode !== "hold" && mode !== "landing" && mode !== "failed") d.landed = false;
     }
 
     nearestPost(d) {
@@ -510,6 +525,44 @@
       const want = clamp((targetY - d.pos.y) * 1.8, -sink, climb);
       d.vel.y = lerp(d.vel.y || 0, want, clamp(dt * 3.2, 0, 1));
       d.pos.y += d.vel.y * dt;
+    }
+
+    // Ground effect: inside the last couple of metres the aircraft flares,
+    // trading descent rate for a soft contact, and the wash it throws starts
+    // kicking dust off the pad. Returns true on the frame it touches down.
+    land(d, dt) {
+      if (!d || d.landed) return false;
+      const cfg = this.config;
+      const g = this.heightAt(d.pos.x, d.pos.z);
+      const clearance = cfg.landingClearance;
+      const height = Math.max(0, d.pos.y - g - clearance);
+      const flare = clamp(height / cfg.flareHeight, 0, 1);
+      const sink = lerp(cfg.touchdownSink, cfg.descentRate, flare);
+      d.sinkRate = sink;
+      d.vel.y = -sink;
+      d.pos.y = Math.max(g + clearance, d.pos.y - sink * dt);
+      d.downwash = clamp((sink / cfg.descentRate) * (1 - flare), 0, 1);
+      if (height <= 0.04) {
+        this.touchDown(d, sink);
+        return true;
+      }
+      return false;
+    }
+
+    // Contact: the skids compress, the airframe levels and the props begin to
+    // unwind. `touchdown` decays in updateAutonomy and drives the visual dip.
+    touchDown(d, sink) {
+      const cfg = this.config;
+      d.landed = true;
+      d.touchdown = clamp(0.4 + (sink / cfg.descentRate) * 0.6, 0.25, 1);
+      d.downwash = Math.max(d.downwash || 0, d.touchdown);
+      d.vel.x = 0;
+      d.vel.z = 0;
+      d.vel.y = 0;
+      d.airspeed = 0;
+      d.bank = 0;
+      d.pitch = 0;
+      d.obstacleState = "parked";
     }
 
     // A stopped aircraft keeps a little momentum, then settles. Used by hold,
@@ -730,14 +783,16 @@
         const gh = this.heightAt(d.pos.x, d.pos.z);
         d.vel = d.vel || { x: 0, y: 0, z: 0 };
         d.accel = d.accel || { x: 0, z: 0 };
-        d.obstacleState = "clear";
+        d.obstacleState = d.landed ? "parked" : "clear";
+        // Compression and rotor wash fade on their own timers.
+        d.touchdown = Math.max(0, (d.touchdown || 0) - dt * 4.2);
+        d.downwash = Math.max(0, (d.downwash || 0) - dt * 1.1);
 
         // Local safety always outranks mission intent and higher layers.
         if (d.failed) {
           this.setAutonomyMode(d, "failed");
           this.settleDrone(d, dt, 1.4);
-          d.pos.y = Math.max(gh + 0.08, d.pos.y - dt * this.config.descentRate);
-          d.vel.y = 0;
+          this.land(d, dt);
           continue;
         }
         if (!d.trusted) {
@@ -840,18 +895,15 @@
             this.applyAltitude(d, Math.max(gh + 2, d.cruiseAlt * 0.55), dt);
           } else {
             this.setAutonomyMode(d, "landing");
-            const g = this.heightAt(d.pos.x, d.pos.z);
             this.settleDrone(d, dt, 2.4);
-            d.vel.y = -this.config.descentRate;
-            d.pos.y = Math.max(g + 0.12, d.pos.y - dt * this.config.descentRate);
-            if (d.pos.y <= g + 0.13 && d.modeTime > this.config.landingSeconds * 0.4) {
+            if (this.land(d, dt)) {
               this.setAutonomyMode(d, "hold");
               if (!ctx.recall && !reserve) d.rtlNotified = false;
             }
           }
         }
 
-        d.pos.y = Math.max(d.pos.y, this.heightAt(d.pos.x, d.pos.z) + 0.12);
+        d.pos.y = Math.max(d.pos.y, this.heightAt(d.pos.x, d.pos.z) + this.config.landingClearance);
         if (d.autonomyMode !== "landing" && d.autonomyMode !== "hold") {
           // Endurance tracks airspeed and climb: fast and high work costs more
           // than a slow survey pass, so returns are driven by how it was flown.
