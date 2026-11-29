@@ -4,6 +4,22 @@ This document records the v2 upgrade applied to the original single-page prototy
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
 
+## v6.8.1 – airframes fly their attitude
+
+v6.8.0 computed bank and pitch but the models still leaned from per-frame
+position deltas and ignored heading, so pitch never reached the screen.
+
+- **Attitude from the flight model**: each airframe group now takes
+`rotation.y` from `d.heading`, `rotation.x` from `d.pitch` and `rotation.z`
+from `d.bank`, with `YXZ` Euler order so yaw, then pitch, then roll compose
+cleanly. The nose (+z in model space, where the gimbal camera sits) points along
+the velocity vector, pitches nose-down under forward acceleration and leans into
+lateral acceleration.
+- **Removed the decorative stand-ins**: the idle sine yaw, the position-delta
+tilt and the per-view `bankX` / `bankZ` / `prevX` / `prevZ` smoothing state are
+gone, so there is one source of truth for attitude. The sensor cone still hangs
+vertically from the airframe, as a gimbal-stabilised camera would.
+
 ## v6.8.0 – flight dynamics and drone reactions
 
 The simulator always moved aircraft along a path. This release gives them mass,

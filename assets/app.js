@@ -5975,6 +5975,9 @@
       hit.userData.pickable = true;
       grp.add(hit);
       grp.scale.setScalar(scale);
+      // yaw then pitch then roll, so the flight model's heading/attitude map
+      // straight onto rotation.y/x/z without gimbal-lock surprises
+      grp.rotation.order = "YXZ";
       return { grp, bodyMat, statusMat, glow, ring, hit, rotors, blurs, strobeMat };
     }
 
@@ -6007,7 +6010,7 @@
       droneViews.push({
         d, grp: air.grp, bodyMat: air.bodyMat, statusMat: air.statusMat, glow: air.glow,
         ring: air.ring, hit: air.hit, rotors: air.rotors, blurs: air.blurs, strobeMat: air.strobeMat,
-        cone, foot, sweep, bankX: 0, bankZ: 0, prevX: d.pos.x, prevZ: d.pos.z, scanPhase: d.idx * 1.3
+        cone, foot, sweep, scanPhase: d.idx * 1.3
       });
     }
 
@@ -6298,14 +6301,12 @@
     for (const view of (T.droneViews || [])) {
       const d = view.d;
       view.grp.position.set(d.pos.x, d.pos.y, d.pos.z);
-      view.grp.rotation.y = Math.sin(state.time * 0.24 + d.idx * 1.7) * 0.28 + d.idx * 0.5;
-      // bank into movement so the airframe reads as flying, not sliding
-      const dx = d.pos.x - view.prevX, dz = d.pos.z - view.prevZ;
-      view.prevX = d.pos.x; view.prevZ = d.pos.z;
-      view.bankZ = lerp(view.bankZ, clamp(-dx * 2.4, -0.24, 0.24), 0.12);
-      view.bankX = lerp(view.bankX, clamp(dz * 2.4, -0.24, 0.24), 0.12);
-      view.grp.rotation.z = view.bankZ;
-      view.grp.rotation.x = view.bankX;
+      // attitude straight from the flight model: the nose (+z in model space)
+      // follows heading, pitch tilts it into the acceleration, bank leans it into
+      // the turn. Heading is measured from +x toward +z, hence the quarter turn.
+      view.grp.rotation.y = Math.PI / 2 - (d.heading || 0);
+      view.grp.rotation.x = -(d.pitch || 0);
+      view.grp.rotation.z = d.bank || 0;
       if (d.failed) {
         view.bodyMat.color.setHex(0x8e6a70);
         view.bodyMat.emissive.setHex(0x26080c);
