@@ -202,4 +202,75 @@ test("fleet summary reports mission and flight state", () => {
   assert.ok(summary.every((d) => d.waypointCount >= 2));
   assert.ok(summary.every((d) => Number.isFinite(d.battery)));
   assert.ok(summary.every((d) => typeof d.mode === "string"));
+  assert.ok(summary.every((d) => Number.isFinite(d.airspeed)));
+  assert.ok(summary.every((d) => Number.isFinite(d.bank)));
+});
+
+test("flight dynamics limit acceleration, speed and attitude", () => {
+  const sys = makeSystem();
+  const state = makeState();
+  const [d] = sys.createDrones(1, [], state);
+  d.connected = true;
+  d.autonomyMode = "route";
+  d.pos = { x: 0, y: 6, z: 0 };
+  d.vel = { x: 0, y: 0, z: 0 };
+  sys.setMission(d, "outbound", [{ x: 30, z: 0 }, { x: -30, z: 0 }]);
+  let maxSpeed = 0;
+  let maxAccel = 0;
+  let prev = { x: 0, z: 0 };
+  for (let i = 0; i < 120; i++) {
+    state.time += 1 / 30;
+    sys.updateAutonomy(1 / 30, state);
+    maxSpeed = Math.max(maxSpeed, Math.hypot(d.vel.x, d.vel.z));
+    maxAccel = Math.max(maxAccel, Math.hypot(d.vel.x - prev.x, d.vel.z - prev.z) * 30);
+    prev = { x: d.vel.x, z: d.vel.z };
+    assert.ok(Number.isFinite(d.bank) && Number.isFinite(d.pitch));
+  }
+  assert.ok(maxSpeed <= sys.config.maxSpeed + 0.01, "airspeed must stay bounded, got " + maxSpeed.toFixed(2));
+  assert.ok(maxAccel <= sys.config.maxAccel + 0.05, "acceleration must be limited, got " + maxAccel.toFixed(2));
+  assert.ok(maxSpeed > 1.5, "the airframe should build speed up, not teleport");
+
+  sys.setMission(d, "turn", [{ x: 0.2, z: 30 }]);
+  let maxBank = 0;
+  for (let i = 0; i < 90; i++) {
+    state.time += 1 / 30;
+    sys.updateAutonomy(1 / 30, state);
+    maxBank = Math.max(maxBank, Math.abs(d.bank));
+  }
+  assert.ok(maxBank > 0.05, "bank should follow the turn, got " + maxBank.toFixed(3));
+  assert.ok(maxBank <= 0.65, "bank should stay inside the attitude limit");
+});
+
+test("close traffic triggers a committed evasive manoeuvre", () => {
+  const sys = makeSystem({ config: Object.assign({}, DS.DEFAULT_CONFIG, { count: 2 }) });
+  const state = makeState();
+  const [a, b] = sys.createDrones(2, [], state);
+  for (const d of [a, b]) {
+    d.connected = true;
+    d.autonomyMode = "route";
+    d.vel = { x: 0, y: 0, z: 0 };
+  }
+  a.pos = { x: 0, y: 6, z: 0 };
+  b.pos = { x: 0.6, y: 6, z: 0 };
+  sys.setMission(a, "traffic", [{ x: 30, z: 0 }]);
+  sys.setMission(b, "traffic", [{ x: 30, z: 0.6 }]);
+  for (let i = 0; i < 90; i++) {
+    state.time += 1 / 30;
+    sys.updateAutonomy(1 / 30, state);
+  }
+  assert.ok(a.trafficConflicts + b.trafficConflicts >= 1, "a traffic conflict should be recorded");
+  const gap = Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z);
+  assert.ok(gap > 1.4, "aircraft should separate, gap " + gap.toFixed(2));
+});
+
+test("lookahead steering sees a structure before the nose reaches it", () => {
+  const buildings = [{ x: 5, z: 0, w: 6, d: 6, h: 8 }];
+  const sys = makeSystem({ buildings: () => buildings, heightAt: () => 0 });
+  const [d] = sys.createDrones(1, [], makeState());
+  d.pos = { x: 0, y: 6, z: 0 };
+  const avoided = sys.steerAroundObstacles(d, 1, 0);
+  assert.ok(Math.abs(avoided.z) > 0.3, "should turn away from the wall");
+  assert.ok(avoided.x > 0, "should keep working toward the mission");
+  d.pos = { x: 0, y: 6, z: 20 };
+  assert.deepEqual(sys.steerAroundObstacles(d, 1, 0), { x: 1, z: 0 });
 });

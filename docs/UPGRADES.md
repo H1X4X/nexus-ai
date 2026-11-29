@@ -4,6 +4,42 @@ This document records the v2 upgrade applied to the original single-page prototy
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
 
+## v6.8.0 – flight dynamics and drone reactions
+
+The simulator always moved aircraft along a path. This release gives them mass,
+inertia and a reaction lag, so the screen shows flight rather than sliding
+markers.
+
+- **Acceleration-limited velocity model** (`applyFlight`): guidance now produces
+a velocity setpoint instead of a per-frame position step. Each airframe can only
+change velocity at `maxAccel` (2.8 m/s², the range of a small quad's
+`MPC_ACC_HOR`) up to `maxSpeed`, and yaw is rate-limited to 2.1 rad/s.
+- **Cascaded guidance with a braking curve**: distance to the waypoint becomes a
+speed request that falls off as `sqrt(2·a·d)`, the P-position → velocity →
+acceleration structure used by PX4. Arrivals decelerate instead of overshooting
+and circling back.
+- **Coordinated-turn attitude**: bank follows lateral acceleration
+(`atan(a_lat / g)`, filtered) and pitch follows longitudinal acceleration; both
+are written to `d.bank` / `d.pitch` for the HUD and fleet summary.
+- **Lookahead obstacle avoidance** (`pathBlockedAhead`): three probe distances
+ahead replace the single 1.6-unit test, and steer-to-avoid picks the smallest
+heading change that clears the structure, remembering the chosen side so a
+detour is committed instead of oscillated.
+- **Traffic deconfliction** (`separationSteer`): aircraft inside a 2.8 m keep-out
+ring push each other apart, with lower index having right of way for
+deterministic splits. A pass inside 1.35 m commits a 1.1 s evasive turn,
+increments `trafficConflicts`, audits `DRONE/evade`, and reports
+`traffic give-way` in the obstacle row.
+- **Gusts and turbulence** (`gustVector`): the scenario wind is now a gusted mean
+vector plus three-octave per-airframe turbulence, so the fleet no longer sways in
+lockstep.
+- **Load-dependent endurance**: battery drain scales with airspeed squared and
+climb rate, so a return to base reflects how hard the aircraft was flown.
+- **Settling on stop**: hold, landing and emergency descent coast to a stop
+instead of freezing mid-air.
+- Inspector and `buildFleetSummary` now report airspeed, bank angle and traffic
+conflicts.
+
 ## v6.7.0 – readability and finish pass
 
 Presentation only. Simulation, seeds, drone logic, the drone-system API and the camera are unchanged.

@@ -50,6 +50,19 @@
     landingSeconds: 2.2,
     surveySeconds: 1.6,
     windDrift: 0.32,
+    // Airframe dynamics. The aircraft is a mass with limits, not a cursor:
+    // guidance requests a velocity, the airframe may only accelerate and yaw
+    // so fast, and gusts act on top. Numbers follow small-quad autopilot
+    // envelopes (PX4 MPC_ACC_HOR / MPC_YAWRAKE style limits).
+    maxAccel: 2.8,
+    maxSpeed: 3.5,
+    maxYawRate: 2.1,
+    lookahead: 2.6,
+    separationRadius: 2.8,
+    separationGain: 3.2,
+    trafficConflict: 1.35,
+    evadeSeconds: 1.1,
+    turbulence: 0.22,
     enduranceDrain: 0.052,
     pendingTtl: 45,
     maxPending: 90,
@@ -242,6 +255,13 @@
         d.modeTime = d.idx * 0.18;
         d.flightTime = 0;
         d.windOffset = { x: 0, z: 0 };
+        d.vel = { x: 0, y: 0, z: 0 };
+        d.accel = { x: 0, z: 0 };
+        d.airspeed = 0;
+        d.bank = 0;
+        d.pitch = 0;
+        d.avoidSide = d.idx % 2 ? 1 : -1;
+        d.evadeUntil = 0;
         d.localQueue = [];
         d.deliveryDelay = 0;
         d.bufferedObservations = 0;
@@ -294,7 +314,15 @@
           leader: false,
           status: "connected",
           obsAge: 1,
-          pos: { x: 0, y: 1, z: 0 }
+          pos: { x: 0, y: 1, z: 0 },
+          vel: { x: 0, y: 0, z: 0 },
+          accel: { x: 0, z: 0 },
+          airspeed: 0,
+          bank: 0,
+          pitch: 0,
+          avoidSide: i % 2 ? 1 : -1,
+          evadeUntil: 0,
+          trafficConflicts: 0
         });
       }
       const ctx = ensureState(state);
@@ -316,21 +344,188 @@
       return mainDist <= backupDist ? this.main : this.backup;
     }
 
-    steerAroundObstacles(d, dx, dz) {
+    // Probe the corridor ahead rather than a single point in front of the nose.
+    // A real avoidance layer sees the structure early enough to turn, then has
+    // three probe distances to notice that it is still closing on the corner.
+    pathBlockedAhead(d, ux, uz) {
       const margin = this.config.obstacleMargin;
-      const pos = d.pos;
-      for (const b of this.buildings()) {
-        const gh = this.heightAt(b.x, b.z);
-        if (pos.y > gh + b.h + margin) continue;
-        const testX = pos.x + dx * 1.6;
-        const testZ = pos.z + dz * 1.6;
-        if (Math.abs(testX - b.x) < b.w / 2 + margin &&
-            Math.abs(testZ - b.z) < b.d / 2 + margin) {
-          const sign = d.idx % 2 ? 1 : -1;
-          return { x: -dz * sign, z: dx * sign };
+      const look = this.config.lookahead;
+      for (const t of [0.45, 0.8, 1.0]) {
+        const testX = d.pos.x + ux * look * t;
+        const testZ = d.pos.z + uz * look * t;
+        for (const b of this.buildings()) {
+          if (d.pos.y > this.heightAt(b.x, b.z) + b.h + margin) continue;
+          if (Math.abs(testX - b.x) < b.w / 2 + margin &&
+              Math.abs(testZ - b.z) < b.d / 2 + margin) return true;
         }
       }
-      return { x: dx, z: dz };
+      return false;
+    }
+
+    // Steer-to-avoid: keep the smallest heading change that clears the wall.
+    // The chosen side is remembered so the aircraft commits to one detour
+    // instead of oscillating left/right in front of a building.
+    steerAroundObstacles(d, dx, dz) {
+      const len = Math.hypot(dx, dz) || 1;
+      const ux = dx / len;
+      const uz = dz / len;
+      if (!this.pathBlockedAhead(d, ux, uz)) return { x: dx, z: dz };
+      const preferred = d.avoidSide || (d.idx % 2 ? 1 : -1);
+      for (const step of [0.4, 0.8, 1.2, 1.6, 2.0]) {
+        for (const side of [preferred, -preferred]) {
+          const a = step * side;
+          const ca = Math.cos(a);
+          const sa = Math.sin(a);
+          const nx = ux * ca - uz * sa;
+          const nz = ux * sa + uz * ca;
+          if (!this.pathBlockedAhead(d, nx, nz)) {
+            d.avoidSide = side;
+            return { x: nx * len, z: nz * len };
+          }
+        }
+      }
+      d.avoidSide = preferred;
+      return { x: -uz * len * preferred, z: ux * len * preferred };
+    }
+
+    // Wind is a mean vector plus gusts, and every airframe carries its own
+    // turbulence phase, so the fleet sways individually instead of in lockstep.
+    gustVector(d, sit, time) {
+      const cfg = this.config;
+      const t = time || 0;
+      const base = sit && sit.wind ? sit.wind : { x: 0, z: 0 };
+      const gust = 0.7 + 0.3 * Math.sin(t * 0.31 + d.phase) * Math.sin(t * 0.11 + d.phase * 0.5);
+      const turb = (seed) => (
+        Math.sin(t * 1.9 + seed) * 0.55 +
+        Math.sin(t * 3.7 + seed * 1.7) * 0.3 +
+        Math.sin(t * 6.1 + seed * 2.3) * 0.15
+      ) * cfg.turbulence;
+      return {
+        x: base.x * cfg.windDrift * gust + turb(d.phase),
+        z: base.z * cfg.windDrift * gust + turb(d.phase + 2.1)
+      };
+    }
+
+    // Local traffic deconfliction. Nearby aircraft inside the keep-out ring
+    // push the guidance solution apart; a close pass commits a short evasive
+    // turn so the pair visibly breaks the conflict and the event is audited.
+    separationSteer(d, state = this.state) {
+      const cfg = this.config;
+      const ctx = ensureState(state);
+      const radius = cfg.separationRadius;
+      let sx = 0;
+      let sz = 0;
+      let conflict = false;
+      for (const o of ensureArray(ctx.drones)) {
+        if (o === d || o.failed) continue;
+        if (Math.abs(d.pos.y - o.pos.y) > 2.2) continue;
+        const ox = d.pos.x - o.pos.x;
+        const oz = d.pos.z - o.pos.z;
+        const dist = Math.hypot(ox, oz);
+        if (dist > radius) continue;
+        // Both keep out of each other's way, but the higher index yields more:
+        // a deterministic right-of-way rule stops the pair from mirroring the
+        // same sidestep into each other.
+        const yieldFactor = d.idx < o.idx ? 0.45 : 1;
+        const nx = dist < 1e-3 ? Math.cos(d.idx * 1.7) : ox / dist;
+        const nz = dist < 1e-3 ? Math.sin(d.idx * 1.7) : oz / dist;
+        const weight = (1 - dist / radius) * yieldFactor;
+        sx += nx * weight;
+        sz += nz * weight;
+        if (dist < cfg.trafficConflict) {
+          conflict = true;
+          if ((ctx.time || 0) >= (d.evadeUntil || 0)) {
+            d.evadeUntil = (ctx.time || 0) + cfg.evadeSeconds;
+            d.trafficConflicts = (d.trafficConflicts || 0) + 1;
+            ctx.stats = ctx.stats || {};
+            ctx.stats.trafficConflicts = (ctx.stats.trafficConflicts || 0) + 1;
+            this.audit("DRONE", "evade", d.id + " · traffic conflict with " + o.id);
+          }
+        }
+      }
+      const evading = (ctx.time || 0) < (d.evadeUntil || 0);
+      if (evading) {
+        sx *= 1.8;
+        sz *= 1.8;
+      }
+      d.separation = conflict;
+      d.evading = evading;
+      return { x: sx, z: sz, conflict };
+    }
+
+    // Velocity-target tracker with acceleration, speed and yaw-rate limits.
+    // This is the piece that turns a waypoint command into flight: speed builds
+    // up, the nose follows the velocity vector, and the airframe banks into the
+    // turn from its lateral acceleration.
+    applyFlight(d, vx, vz, dt) {
+      const cfg = this.config;
+      const step = Math.max(dt, 0.0001);
+      d.vel = d.vel || { x: 0, y: 0, z: 0 };
+      d.accel = d.accel || { x: 0, z: 0 };
+      const requested = Math.hypot(vx, vz);
+      if (requested > cfg.maxSpeed) {
+        vx = (vx / requested) * cfg.maxSpeed;
+        vz = (vz / requested) * cfg.maxSpeed;
+      }
+      let ax = (vx - d.vel.x) / step;
+      let az = (vz - d.vel.z) / step;
+      const amag = Math.hypot(ax, az);
+      if (amag > cfg.maxAccel) {
+        ax = (ax / amag) * cfg.maxAccel;
+        az = (az / amag) * cfg.maxAccel;
+      }
+      d.vel.x += ax * dt;
+      d.vel.z += az * dt;
+      d.accel.x = ax;
+      d.accel.z = az;
+      const rawX = d.pos.x + d.vel.x * dt;
+      const rawZ = d.pos.z + d.vel.z * dt;
+      d.pos.x = this.clampToArena(rawX);
+      d.pos.z = this.clampToArena(rawZ);
+      if (d.pos.x !== rawX) d.vel.x *= -0.15;
+      if (d.pos.z !== rawZ) d.vel.z *= -0.15;
+      const ground = Math.hypot(d.vel.x, d.vel.z);
+      if (ground > 0.06) {
+        const target = Math.atan2(d.vel.z, d.vel.x);
+        const delta = ((target - d.heading + Math.PI * 3) % TAU) - Math.PI;
+        const limit = cfg.maxYawRate * dt * (0.6 + 0.4 * Math.min(1, ground / cfg.cruiseSpeed));
+        d.heading += clamp(delta, -limit, limit);
+      }
+      const sinH = Math.sin(d.heading);
+      const cosH = Math.cos(d.heading);
+      const lateral = -ax * sinH + az * cosH;
+      const forward = ax * cosH + az * sinH;
+      const bankTarget = clamp(Math.atan2(lateral, 9.81) * 1.8, -0.62, 0.62);
+      const pitchTarget = clamp(-Math.atan2(forward, 9.81) * 1.4, -0.32, 0.32);
+      d.bank = lerp(d.bank || 0, bankTarget, clamp(dt * 5, 0, 1));
+      d.pitch = lerp(d.pitch || 0, pitchTarget, clamp(dt * 4, 0, 1));
+      d.airspeed = ground;
+      return ground;
+    }
+
+    // Rate-limited climb and descent, so altitude changes are flown rather than
+    // interpolated. Hovering still costs power, but climbing costs more.
+    applyAltitude(d, targetY, dt, climb = this.config.climbRate, sink = this.config.descentRate) {
+      d.vel = d.vel || { x: 0, y: 0, z: 0 };
+      const want = clamp((targetY - d.pos.y) * 1.8, -sink, climb);
+      d.vel.y = lerp(d.vel.y || 0, want, clamp(dt * 3.2, 0, 1));
+      d.pos.y += d.vel.y * dt;
+    }
+
+    // A stopped aircraft keeps a little momentum, then settles. Used by hold,
+    // emergency descent and landing so nothing snaps to a halt.
+    settleDrone(d, dt, damping = 2.2) {
+      d.vel = d.vel || { x: 0, y: 0, z: 0 };
+      d.accel = d.accel || { x: 0, z: 0 };
+      d.vel.x = lerp(d.vel.x, 0, clamp(dt * damping, 0, 1));
+      d.vel.z = lerp(d.vel.z, 0, clamp(dt * damping, 0, 1));
+      d.accel.x = 0;
+      d.accel.z = 0;
+      d.pos.x = this.clampToArena(d.pos.x + d.vel.x * dt);
+      d.pos.z = this.clampToArena(d.pos.z + d.vel.z * dt);
+      d.airspeed = Math.hypot(d.vel.x, d.vel.z);
+      d.bank = lerp(d.bank || 0, 0, clamp(dt * 3, 0, 1));
+      d.pitch = lerp(d.pitch || 0, 0, clamp(dt * 3, 0, 1));
     }
 
     lineOfSightBlocked(d, f, state = this.state) {
@@ -533,17 +728,23 @@
 
       for (const d of ensureArray(ctx.drones)) {
         const gh = this.heightAt(d.pos.x, d.pos.z);
+        d.vel = d.vel || { x: 0, y: 0, z: 0 };
+        d.accel = d.accel || { x: 0, z: 0 };
         d.obstacleState = "clear";
 
         // Local safety always outranks mission intent and higher layers.
         if (d.failed) {
           this.setAutonomyMode(d, "failed");
+          this.settleDrone(d, dt, 1.4);
           d.pos.y = Math.max(gh + 0.08, d.pos.y - dt * this.config.descentRate);
+          d.vel.y = 0;
           continue;
         }
         if (!d.trusted) {
           this.setAutonomyMode(d, "hold");
+          this.settleDrone(d, dt, 2.6);
           d.pos.y = Math.max(d.pos.y, gh + 2.2);
+          d.vel.y = 0;
           continue;
         }
 
@@ -597,24 +798,32 @@
                 d.wpIndex = (d.wpIndex + 1) % d.waypoints.length;
               }
             } else {
+              const cfg = this.config;
+              // Cascaded position guidance: distance becomes a velocity
+              // setpoint with a braking curve, so the aircraft slows into the
+              // waypoint instead of overshooting it at cruise speed.
+              const closing = Math.sqrt(2 * cfg.maxAccel * Math.max(0, dist - 0.8));
+              const desiredSpeed = Math.min(cfg.cruiseSpeed, closing) *
+                (d.battery < reserveLimit + 10 ? 0.78 : 1);
               const desired = { x: dx / dist, z: dz / dist };
               const steered = this.steerAroundObstacles(d, desired.x, desired.z);
+              const steeringLength = Math.hypot(steered.x, steered.z) || 1;
+              const separ = this.separationSteer(d, ctx);
+              const gust = this.gustVector(d, sit, ctx.time);
               d.obstacleState = steered.x !== desired.x || steered.z !== desired.z
                 ? "avoiding structure"
-                : d.pos.y - gh < 1.4 ? "terrain clearance" : "clear";
-              const sl = Math.hypot(steered.x, steered.z) || 1;
-              dx = steered.x / sl;
-              dz = steered.z / sl;
-              const speed = this.config.cruiseSpeed * (d.battery < reserveLimit + 10 ? 0.78 : 1);
-              const wind = sit.wind
-                ? { x: sit.wind.x * this.config.windDrift, z: sit.wind.z * this.config.windDrift }
-                : { x: 0, z: 0 };
-              d.pos.x = this.clampToArena(d.pos.x + (dx * speed + wind.x) * dt);
-              d.pos.z = this.clampToArena(d.pos.z + (dz * speed + wind.z) * dt);
-              d.windOffset.x += (wind.x - d.windOffset.x) * clamp(dt * 1.2, 0, 1);
-              d.windOffset.z += (wind.z - d.windOffset.z) * clamp(dt * 1.2, 0, 1);
-              d.heading = Math.atan2(dz, dx);
-              d.pos.y = lerp(d.pos.y, Math.max(d.cruiseAlt, gh + 2.2), clamp(dt * 0.8, 0, 1));
+                : d.pos.y - gh < 1.4
+                  ? "terrain clearance"
+                  : separ.conflict ? "traffic give-way" : "clear";
+              d.windOffset.x += (gust.x - d.windOffset.x) * clamp(dt * 1.2, 0, 1);
+              d.windOffset.z += (gust.z - d.windOffset.z) * clamp(dt * 1.2, 0, 1);
+              this.applyFlight(
+                d,
+                (steered.x / steeringLength) * desiredSpeed + separ.x * cfg.separationGain + gust.x,
+                (steered.z / steeringLength) * desiredSpeed + separ.z * cfg.separationGain + gust.z,
+                dt
+              );
+              this.applyAltitude(d, Math.max(d.cruiseAlt, gh + 2.2), dt);
             }
           }
         } else if (d.autonomyMode === "rtl" || d.autonomyMode === "landing") {
@@ -625,14 +834,15 @@
           const dz = tz - d.pos.z;
           const dist = Math.hypot(dx, dz);
           if (dist > 0.8 && d.autonomyMode === "rtl") {
-            const speed = this.config.cruiseSpeed * 1.15;
-            d.pos.x += (dx / dist) * speed * dt;
-            d.pos.z += (dz / dist) * speed * dt;
-            d.heading = Math.atan2(dz, dx);
-            d.pos.y = lerp(d.pos.y, Math.max(gh + 2, d.cruiseAlt * 0.55), clamp(dt, 0, 1));
+            const closing = Math.sqrt(2 * this.config.maxAccel * Math.max(0, dist - 0.8));
+            const speed = Math.min(this.config.cruiseSpeed * 1.15, closing);
+            this.applyFlight(d, (dx / dist) * speed, (dz / dist) * speed, dt);
+            this.applyAltitude(d, Math.max(gh + 2, d.cruiseAlt * 0.55), dt);
           } else {
             this.setAutonomyMode(d, "landing");
             const g = this.heightAt(d.pos.x, d.pos.z);
+            this.settleDrone(d, dt, 2.4);
+            d.vel.y = -this.config.descentRate;
             d.pos.y = Math.max(g + 0.12, d.pos.y - dt * this.config.descentRate);
             if (d.pos.y <= g + 0.13 && d.modeTime > this.config.landingSeconds * 0.4) {
               this.setAutonomyMode(d, "hold");
@@ -643,7 +853,12 @@
 
         d.pos.y = Math.max(d.pos.y, this.heightAt(d.pos.x, d.pos.z) + 0.12);
         if (d.autonomyMode !== "landing" && d.autonomyMode !== "hold") {
-          d.battery = Math.max(14, d.battery - dt * this.config.enduranceDrain);
+          // Endurance tracks airspeed and climb: fast and high work costs more
+          // than a slow survey pass, so returns are driven by how it was flown.
+          const load = 0.55 +
+            0.45 * Math.pow((d.airspeed || 0) / this.config.cruiseSpeed, 2) +
+            Math.max(0, d.vel.y || 0) * 0.12;
+          d.battery = Math.max(14, d.battery - dt * this.config.enduranceDrain * load);
         }
         d.obsAge = ctx.time ? Math.max(0, ctx.time - (d.lastObservationAt || 0)) : d.obsAge || 1;
       }
@@ -730,6 +945,9 @@
         currentWaypoint: d.wpIndex,
         flightTime: Math.round((d.flightTime || 0) * 10) / 10,
         obstacleState: d.obstacleState,
+        airspeed: Math.round((d.airspeed || 0) * 10) / 10,
+        bank: Math.round((d.bank || 0) * 180 / Math.PI),
+        trafficConflicts: d.trafficConflicts || 0,
         buffered: ensureArray(d.localQueue).length,
         connected: !!d.connected,
         trusted: !!d.trusted,

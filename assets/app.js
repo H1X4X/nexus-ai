@@ -1801,6 +1801,12 @@
       row("Flight mode", AUTONOMY_MODES.find((m) => m.id === d.autonomyMode)?.label || d.autonomyMode || "unknown", "") +
       row("Waypoint", d.waypoints && d.waypoints.length ? (d.wpIndex % d.waypoints.length) + 1 + " / " + d.waypoints.length : "none", "") +
       row("Heading", Math.round((d.heading * 180 / Math.PI + 360) % 360) + "° · FOV " + CFG.sensorFov + "°", "") +
+      row(
+        "Airframe",
+        (d.airspeed || 0).toFixed(1) + " m/s · bank " + Math.round((d.bank || 0) * 180 / Math.PI) + "°" +
+          (d.trafficConflicts ? " · " + d.trafficConflicts + " traffic avoid" + (d.trafficConflicts === 1 ? "" : "s") : ""),
+        d.evading ? "warn" : ""
+      ) +
       row("Obstacle", d.obstacleState || "clear", d.obstacleState && d.obstacleState !== "clear" ? "warn" : "ok") +
       row("Safety", d.safetyMode, d.safetyMode === "nominal" ? "ok" : "warn") +
       row("Status", d.failed ? "unresponsive" : d.connected ? "connected" : "local group", d.failed ? "bad" : d.connected ? "ok" : "warn") +
