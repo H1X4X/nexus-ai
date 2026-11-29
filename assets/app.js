@@ -6628,8 +6628,11 @@
       return;
     }
     state.taskMode = d.id;
-    const stage = state.canvas3d || state.canvas;
-    if (stage) stage.classList.add("is-tasking");
+    // Both canvases are stacked (the 2D one receives the pointer), so the
+    // crosshair has to be set on each of them to show at all.
+    for (const c of [state.canvas, state.canvas3d]) {
+      if (c) c.classList.add("is-tasking");
+    }
     hideCanvasHint();
     updateUI(true);
     toast("Tasking " + d.id + " — click a hazard or the ground. Esc cancels.", "");
@@ -8026,16 +8029,28 @@
 
   function attachCanvasInput(canvas) {
     if (!canvas) return;
+    // pointerId -> last position. The gesture belongs to the pointer that went
+    // down first: a second finger must not reclassify a pan as an orbit, and a
+    // stale button from an earlier gesture must not leak into the next one.
     const pointers = new Map();
-    let dragButton = 0;
+    let gestureButton = 0;
 
     canvas.addEventListener("pointerdown", (e) => {
+      // Left drag orbits, right drag pans. Anything else is left to the browser.
       if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 2) return;
-      canvas.setPointerCapture(e.pointerId);
+      e.preventDefault();
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch (_) {
+        // A pointer that is already gone cannot be captured; the move events
+        // below still drive the drag, so this is not fatal.
+      }
+      if (pointers.size === 0) {
+        gestureButton = e.button;
+        state.dragMoved = 0;
+      }
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      dragButton = e.button;
       state.dragging = true;
-      state.dragMoved = 0;
       cancelAuto();
       hideCanvasHint();
       canvas.classList.add("is-dragging");
@@ -8068,7 +8083,7 @@
 
       if (!state.dragging) return;
       state.dragMoved += Math.abs(dx) + Math.abs(dy);
-      const pan = dragButton === 2 || e.shiftKey;
+      const pan = gestureButton === 2 || e.shiftKey;
       if (pan) panCamera(dx, dy);
       else orbitCamera(dx, dy);
     });
@@ -8079,8 +8094,28 @@
       if (pointers.size > 0) return;
       canvas.classList.remove("is-dragging");
       const wasDrag = state.dragMoved > 6;
+      const button = gestureButton;
+      gestureButton = 0;
       state.dragging = false;
-      if (!wasDrag && dragButton === 0) {
+      try {
+        canvas.releasePointerCapture(e.pointerId);
+      } catch (_) {
+        // Capture may already be gone; nothing to release.
+      }
+      // A right click is the cancel gesture: drop a pending task, then the
+      // selection. It never dispatches or selects, drag or no drag.
+      if (button === 2) {
+        if (wasDrag) return;
+        if (state.taskMode) {
+          disarmTask();
+          toast("Task cancelled.", "");
+        } else if (state.selected) {
+          state.selected = null;
+          updateUI(true);
+        }
+        return;
+      }
+      if (!wasDrag && button === 0) {
         // A click made while tasking is a target, not a selection.
         if (state.taskMode) {
           const droneId = state.taskMode;

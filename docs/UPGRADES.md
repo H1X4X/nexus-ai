@@ -4,6 +4,25 @@ This document records the v2 upgrade applied to the original single-page prototy
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
 
+## v6.13.1 – right-button controls
+
+The stage's mouse handling kept one shared `dragButton` that was never reset,
+set pointer capture without a guard and never called `preventDefault`, and gave
+the right button no behaviour of its own once a pan ended.
+
+- **Right-drag pans** on a gesture button that belongs to the pointer that went
+  down first, so a second finger, a pinch or an earlier click can no longer
+  relabel a pan as an orbit. The button resets when the last pointer lifts.
+- **Capture is guarded**: `setPointerCapture`/`releasePointerCapture` are wrapped
+  so a pointer that is already gone cannot abort the handler before the drag is
+  tracked, and `pointerdown` now calls `preventDefault()` so the browser cannot
+  start a text selection or native drag in the middle of a pan.
+- **Right-click is the cancel gesture**: it drops a pending task (with a toast)
+  or, if nothing is armed, clears the selection. A right *drag* never dispatches
+  or selects.
+- **Crosshair fix**: tasking only added `is-tasking` to the 3D canvas, which sits
+  under the 2D one, so the cursor never changed. Both canvases are marked now.
+
 ## v6.13.0 – who is off their lane
 
 Tasking an aircraft gave it a new mission, but nothing said it had left the
