@@ -5943,15 +5943,16 @@
       bake(skidParts, skidMat, false);
       bake(statusParts, statusMat, false);
 
-      // navigation lights: red to port, green to starboard, white tail strobe
+      // navigation lights: red to port, green to starboard, white tail strobe.
+      // The nose is +z, so with +y up port is +x and starboard is -x.
       const navMesh = new THREE.Mesh(mergeGeometryParts([
         {
           geo: paint(new THREE.SphereGeometry(0.027, 6, 5), [1, 0.3, 0.37]),
-          matrix: new THREE.Matrix4().makeTranslation(-0.3, 0.03, 0.24)
+          matrix: new THREE.Matrix4().makeTranslation(0.3, 0.03, 0.24)
         },
         {
           geo: paint(new THREE.SphereGeometry(0.027, 6, 5), [0.33, 1, 0.65]),
-          matrix: new THREE.Matrix4().makeTranslation(0.3, 0.03, 0.24)
+          matrix: new THREE.Matrix4().makeTranslation(-0.3, 0.03, 0.24)
         }
       ]), new THREE.MeshBasicMaterial({ vertexColors: true }));
       grp.add(navMesh);

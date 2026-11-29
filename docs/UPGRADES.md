@@ -15,6 +15,9 @@ from `d.bank`, with `YXZ` Euler order so yaw, then pitch, then roll compose
 cleanly. The nose (+z in model space, where the gimbal camera sits) points along
 the velocity vector, pitches nose-down under forward acceleration and leans into
 lateral acceleration.
+- **Navigation lights corrected**: with the nose at +z, port is +x and
+starboard is −x, so the red lamp moved to port and green to starboard to match
+their comment.
 - **Removed the decorative stand-ins**: the idle sine yaw, the position-delta
 tilt and the per-view `bankX` / `bankZ` / `prevX` / `prevZ` smoothing state are
 gone, so there is one source of truth for attitude. The sensor cone still hangs
