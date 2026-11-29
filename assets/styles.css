@@ -3000,6 +3000,42 @@ html.js-anim .reveal.is-visible { opacity: 1; transform: none; }
 .inspector-rows dd.warn { color: var(--amber); }
 .inspector-rows dd.bad { color: var(--red); }
 
+/* ---------- operator tasking ---------- */
+
+.inspector-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.inspector-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(10, 24, 37, 0.6);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: border-color 0.18s, color 0.18s, background 0.18s;
+}
+.inspector-action .icon { width: 13px; height: 13px; color: var(--faint); transition: color 0.18s; }
+.inspector-action:hover { border-color: rgba(34, 211, 238, 0.4); color: var(--ink); }
+.inspector-action:hover .icon { color: var(--cyan); }
+.inspector-action:disabled { opacity: 0.45; cursor: not-allowed; }
+.inspector-action.is-armed {
+  border-color: rgba(251, 191, 36, 0.5);
+  background: rgba(251, 191, 36, 0.1);
+  color: var(--amber);
+}
+.inspector-action.is-armed .icon { color: var(--amber); }
+canvas.is-tasking { cursor: crosshair !important; }
+
 .inspector-battery { margin-bottom: 12px; }
 .inspector-battery > span { display: flex; justify-content: space-between; color: var(--faint); font-size: 0.65rem; margin-bottom: 5px; }
 .inspector-battery b { color: var(--ink-2); font-family: var(--font-mono); font-weight: 500; }

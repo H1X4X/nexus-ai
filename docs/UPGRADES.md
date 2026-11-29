@@ -4,6 +4,28 @@ This document records the v2 upgrade applied to the original single-page prototy
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
 
+## v6.12.0 – operator tasking
+
+Until now the operator could only break things: recall, isolate, fail, restore.
+The fleet always chose its own missions, so the page was a film you could stress,
+not a console you could fly.
+
+- **Task a named aircraft** from the inspector (`Task…`, or <kbd>T</kbd> with a
+drone selected), then click a hazard or the ground in the 3D command view. Esc
+cancels. Only the aircraft you picked moves.
+- **`dispatchTo(d, target, feature)`** on the sim routes through the same
+`setMission` API the planner uses, so the task queue, waypoint logic and local
+safety behave exactly as on a planned route. A hazard target becomes a `survey`
+waypoint with its `featureId` — the aircraft holds over it and keeps refreshing
+the observation; bare ground becomes a hold-and-scan station. A parked aircraft
+takes off first.
+- **Click targeting**: the terrain mesh is raycast to a world point, and a click
+within a hazard's radius snaps to that hazard rather than the ground beside it.
+- **`Resume route`** rebuilds the aircraft's own lane plan (`missionPlanFor` with
+its index), so a task is reversible without resetting the fleet.
+- Every task/resume is logged, audited as `OPERATOR`, and leaves the aircraft
+selected so the inspector shows the new mission and waypoint.
+
 ## v6.11.0 – outcomes panel
 
 The sim counted observations, expiries, epoch rejections, traffic conflicts and

@@ -413,6 +413,55 @@ test("frame rate does not change where a recalled aircraft lands", () => {
   assert.equal(fine.d.obstacleState, "parked");
 });
 
+test("an operator task flies a named aircraft to the point and surveys it", () => {
+  const sys = makeSystem();
+  const state = makeState();
+  const drones = sys.createDrones(4, features, state);
+  const d = drones[1];
+  d.connected = true;
+  d.pos = { x: 0, y: 5, z: 0 };
+  const hazard = features[0];
+  const task = sys.dispatchTo(d, { x: hazard.x, z: hazard.z }, hazard);
+  assert.equal(task.mission, "inspect F1");
+  assert.equal(d.mission, "inspect F1");
+  assert.equal(d.waypoints.length, 1);
+  assert.equal(d.waypoints[0].featureId, "F1");
+  assert.equal(d.waypoints[0].type, "survey");
+  assert.equal(d.autonomyMode, "route");
+  let sawSurvey = false;
+  for (let i = 0; i < 900; i++) {
+    state.time += 1 / 60;
+    sys.updateAutonomy(1 / 60, state);
+    if (d.autonomyMode === "survey") sawSurvey = true;
+  }
+  const off = Math.hypot(d.pos.x - hazard.x, d.pos.z - hazard.z);
+  assert.ok(off < 1.5, "it must hold over the hazard, " + off.toFixed(2) + " m out");
+  assert.ok(sawSurvey, "and survey it on arrival");
+});
+
+test("a grounded aircraft lifts for a task and can be handed back its route", () => {
+  const sys = makeSystem();
+  const state = makeState();
+  const drones = sys.createDrones(12, features, state);
+  const d = drones[3];
+  d.connected = true;
+  d.autonomyMode = "hold";
+  d.landed = true;
+  d.pos = { x: 30, y: 0.46, z: -28.38 };
+  sys.dispatchTo(d, { x: 0, z: 0 }, null);
+  assert.equal(d.mission, "manual task");
+  assert.equal(d.waypoints[0].type, "scan");
+  assert.equal(d.waypoints[0].hold, 5);
+  assert.equal(d.autonomyMode, "takeoff", "a parked aircraft takes off for its task");
+  assert.equal(d.landed, false);
+  const plan = sys.resumeMission(d);
+  assert.equal(d.mission, plan.mission);
+  assert.equal(d.mission, "area scan");
+  assert.equal(d.waypoints.length, 3, "its lane has three legs again");
+  assert.equal(d.autonomyMode, "route");
+  assert.equal(d.taskQueue.length, 3);
+});
+
 test("outcomes turn the counters into a verdict", () => {
   const sys = makeSystem();
   const state = makeState({ time: 20 });

@@ -295,6 +295,36 @@
       }
     }
 
+    // Operator dispatch: a named aircraft is sent to a point the human picked.
+    // It goes through the same mission API the planner uses, so the task queue,
+    // waypoint logic and local safety all behave exactly as they do on a planned
+    // route. A hazard target is surveyed on arrival (the aircraft holds over it
+    // and keeps re-observing); bare ground becomes a hold-and-scan station.
+    dispatchTo(d, target = {}, feature = null) {
+      if (!d) return null;
+      const x = Number(target.x) || 0;
+      const z = Number(target.z) || 0;
+      const waypoint = feature
+        ? { x, z, type: "survey", hold: 0, featureId: feature.id || null, leg: 0 }
+        : { x, z, type: "scan", hold: 5, leg: 0 };
+      const mission = feature ? "inspect " + (feature.label || feature.id || "hazard") : "manual task";
+      this.setMission(d, mission, [waypoint], 0);
+      const grounded = d.landed || d.autonomyMode === "hold" ||
+        d.autonomyMode === "landing" || d.autonomyMode === "failed";
+      this.setAutonomyMode(d, grounded ? "takeoff" : "route");
+      return { mission, waypoint, grounded };
+    }
+
+    // Hand the aircraft back to its planned lane after a task.
+    resumeMission(d) {
+      if (!d) return null;
+      const plan = this.missionPlanFor(d.idx, [], this.config.count);
+      this.setMission(d, plan.mission, plan.waypoints, plan.startIndex);
+      const grounded = d.landed || d.autonomyMode === "hold" || d.autonomyMode === "landing";
+      this.setAutonomyMode(d, grounded ? "takeoff" : "route");
+      return plan;
+    }
+
     resetMissionState(drones = [], features = [], state = this.state) {
       const ctx = ensureState(state);
       ctx.pendingObservations = [];

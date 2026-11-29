@@ -974,6 +974,7 @@
       grid: true
     },
     selected: null,
+    taskMode: null,
     hover: null,
     main: { active: true },
     backup: { active: true },
@@ -1845,6 +1846,14 @@
         lastObs ? "" : "warn"
       ) +
       "</dl>" +
+      '<div class="inspector-actions">' +
+      '<button type="button" class="inspector-action' + (state.taskMode === d.id ? " is-armed" : "") + '" data-inspect="task" data-drone="' + d.id + '"' +
+      (d.failed ? " disabled" : "") + ' title="Send this aircraft to a hazard or point you click (T)">' +
+      '<svg class="icon"><use href="#i-target" /></svg><span>Task…</span></button>' +
+      '<button type="button" class="inspector-action" data-inspect="resume" data-drone="' + d.id + '"' +
+      (d.failed ? " disabled" : "") + ' title="Put this aircraft back on its planned lane">' +
+      '<svg class="icon"><use href="#i-reset" /></svg><span>Resume route</span></button>' +
+      "</div>" +
       '<div class="inspector-battery"><span>Battery <b>' + (d.failed ? "0%" : Math.round(d.battery) + "%") + "</b></span>" +
       '<i><b class="' + (d.battery < 32 ? "low" : "") + '" style="width:' + (d.failed ? 0 : Math.round(d.battery)) + '%"></b></i></div>' +
       '<div class="inspector-neighbors"><span class="mono">' +
@@ -4847,6 +4856,8 @@
     }));
     terrainMesh.receiveShadow = true;
     env.add(terrainMesh);
+    // Kept so an operator click can be resolved to a point on the ground.
+    T.terrainMesh = terrainMesh;
     const skirt = new THREE.Mesh(
       new THREE.BoxGeometry(WORLD.halfExtent * 2 + 0.2, 1.8, WORLD.halfExtent * 2 + 0.2),
       new THREE.MeshStandardMaterial({ map: T.tex.concrete, color: 0x2b3840, roughness: 0.95 })
@@ -6571,6 +6582,97 @@
     return null;
   }
 
+  // ---- operator dispatch: pick a target, task the selected aircraft ----
+
+  function groundPointAt(clientX, clientY) {
+    const T = state.three;
+    if (!T || !T.ready || !T.terrainMesh || !state.canvas3d) return null;
+    const rect = state.canvas3d.getBoundingClientRect();
+    const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -((clientY - rect.top) / rect.height) * 2 + 1;
+    T.raycaster.setFromCamera({ x: nx, y: ny }, T.camera);
+    const hits = T.raycaster.intersectObject(T.terrainMesh, false);
+    if (!hits.length) return null;
+    return { x: hits[0].point.x, z: hits[0].point.z };
+  }
+
+  // A click near a hazard is a click on that hazard, not on the ground beside it.
+  function featureAt(point) {
+    let best = null;
+    let bestDist = Infinity;
+    for (const f of state.features) {
+      const reach = Math.max(2.6, f.r || 2.6);
+      const dist = Math.hypot(f.x - point.x, f.z - point.z);
+      if (dist <= reach && dist < bestDist) {
+        best = f;
+        bestDist = dist;
+      }
+    }
+    return best;
+  }
+
+  function armTask(droneId) {
+    const d = state.drones.find((x) => x.id === droneId);
+    if (!d) return;
+    if (!threeAvailable() || state.view !== "command") {
+      toast("Switch to the 3D command view to task an aircraft.", "warn");
+      return;
+    }
+    if (d.failed) {
+      toast(d.id + " has failed — restore it before tasking.", "warn");
+      return;
+    }
+    state.taskMode = d.id;
+    const stage = state.canvas3d || state.canvas;
+    if (stage) stage.classList.add("is-tasking");
+    hideCanvasHint();
+    updateUI(true);
+    toast("Tasking " + d.id + " — click a hazard or the ground. Esc cancels.", "");
+  }
+
+  function disarmTask() {
+    if (!state.taskMode) return;
+    state.taskMode = null;
+    for (const c of [state.canvas, state.canvas3d]) {
+      if (c) c.classList.remove("is-tasking");
+    }
+    updateUI(true);
+  }
+
+  function sendDroneTo(droneId, point) {
+    const d = state.drones.find((x) => x.id === droneId);
+    if (!d) return;
+    const feature = featureAt(point);
+    const target = feature ? { x: feature.x, z: feature.z } : point;
+    const result = droneSystem.dispatchTo(d, target, feature);
+    if (!result) return;
+    state.selected = d.id;
+    const what = feature
+      ? feature.label || feature.id
+      : Math.round(target.x) + ", " + Math.round(target.z);
+    logEvent("Operator task · " + d.id + " → " + what, "ok");
+    auditEvent("OPERATOR", "task", d.id + " · " + result.mission);
+    toast(feature
+      ? d.id + " tasked: " + result.mission + " · " + what + "."
+      : d.id + " tasked to " + what + ".", "ok");
+    updateUI(true);
+  }
+
+  function resumeRoute(droneId) {
+    const d = state.drones.find((x) => x.id === droneId);
+    if (!d) return;
+    if (d.failed) {
+      toast(d.id + " has failed — restore it before resuming.", "warn");
+      return;
+    }
+    const plan = droneSystem.resumeMission(d);
+    if (!plan) return;
+    logEvent("Operator task · " + d.id + " resumed " + plan.mission, "ok");
+    auditEvent("OPERATOR", "resume", d.id + " · " + plan.mission);
+    toast(d.id + " resumed its " + plan.mission + " route.", "ok");
+    updateUI(true);
+  }
+
   function drawFeatureGlyph(x, y, size, type, liveState, t, phase) {
     const ctx = state.ctx;
     const glyph = type.glyph;
@@ -7974,6 +8076,15 @@
       const wasDrag = state.dragMoved > 6;
       state.dragging = false;
       if (!wasDrag && dragButton === 0) {
+        // A click made while tasking is a target, not a selection.
+        if (state.taskMode) {
+          const droneId = state.taskMode;
+          const point = groundPointAt(e.clientX, e.clientY);
+          disarmTask();
+          if (point) sendDroneTo(droneId, point);
+          else toast("No ground under that click — task cancelled.", "warn");
+          return;
+        }
         const id = pickAt(e.clientX, e.clientY);
         if (id) {
           selectNode(id);
@@ -8181,6 +8292,15 @@
     if (el.simStep) el.simStep.addEventListener("click", stepSimulation);
     if (el.simFocus) el.simFocus.addEventListener("click", toggleFocus);
     if (el.runDrill) el.runDrill.addEventListener("click", runDrill);
+    if (el.inspector) {
+      el.inspector.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-inspect]");
+        if (!btn || btn.disabled) return;
+        const id = btn.getAttribute("data-drone");
+        if (btn.getAttribute("data-inspect") === "task") armTask(id);
+        else if (btn.getAttribute("data-inspect") === "resume") resumeRoute(id);
+      });
+    }
     updatePauseButton();
     updateSpeedButtons();
 
@@ -8272,6 +8392,12 @@
         }
         if (!inView) return;
         if (state.view !== "command") return;
+        if (e.key === "t" || e.key === "T") {
+          e.preventDefault();
+          if (state.selected && state.selected.charAt(0) === "D") armTask(state.selected);
+          else toast("Select an aircraft first, then press T to task it.", "warn");
+          return;
+        }
         e.preventDefault();
         cancelAuto();
         if (e.key === "ArrowLeft") orbitCamera(-14, 0);
@@ -8282,7 +8408,10 @@
         else if (e.key === "-" || e.key === "_") state.camGoal.dist = clamp(state.camGoal.dist * 1.18, WORLD.minCameraDist, WORLD.maxCameraDist);
         else if (e.key === "0") setCamera("overview");
       } else if (e.key === "Escape") {
-        if (state.selected) {
+        if (state.taskMode) {
+          disarmTask();
+          toast("Task cancelled.", "");
+        } else if (state.selected) {
           state.selected = null;
           updateUI(true);
         }
