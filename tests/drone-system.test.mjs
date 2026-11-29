@@ -413,6 +413,35 @@ test("frame rate does not change where a recalled aircraft lands", () => {
   assert.equal(fine.d.obstacleState, "parked");
 });
 
+test("outcomes turn the counters into a verdict", () => {
+  const sys = makeSystem();
+  const state = makeState({ time: 20 });
+  state.features = [
+    { id: "F1", type: "fire", x: 0, z: 0, r: 1, observedAt: 18, age: 2, liveState: "live" },
+    { id: "F2", type: "smoke", x: 0, z: 0, r: 1, observedAt: 12, age: 8, liveState: "stale" },
+    { id: "F3", type: "survivor", x: 0, z: 0, r: 1, observedAt: 0, age: 20, liveState: "lost" }
+  ];
+  state.stats = { observations: 31, expiredObservations: 4, staleRejected: 2, trafficConflicts: 5 };
+  const o = sys.outcomes(state);
+  assert.equal(o.hazards, 3);
+  assert.equal(o.live, 1);
+  assert.equal(o.stale, 1);
+  assert.equal(o.lost, 1);
+  assert.equal(o.gaps, 2, "anything not live is a gap");
+  assert.equal(o.coverage, 0.33);
+  assert.equal(o.meanAge, 10, "mean age is the mean of the per-feature ages");
+  assert.equal(o.detected, 31);
+  assert.equal(o.expired, 4);
+  assert.equal(o.staleRejected, 2);
+  assert.equal(o.conflicts, 5);
+  assert.equal(o.rtlEvents, 0, "counters that never fired read as zero");
+
+  const empty = sys.outcomes(makeState());
+  assert.equal(empty.hazards, 0);
+  assert.equal(empty.coverage, 1, "no hazards is not a coverage gap");
+  assert.equal(empty.meanAge, 0);
+});
+
 test("emergency descent lands a failed aircraft and stops it", () => {
   const sys = makeSystem();
   const state = makeState();

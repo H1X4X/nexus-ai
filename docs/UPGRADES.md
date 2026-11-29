@@ -4,6 +4,26 @@ This document records the v2 upgrade applied to the original single-page prototy
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
 
+## v6.11.0 – outcomes panel
+
+The sim counted observations, expiries, epoch rejections, traffic conflicts and
+RTL events, but nothing turned them into a verdict: the counters only appeared
+in the exported CSV, so a run had numbers without a conclusion.
+
+- **`outcomes(state)`** on the sim returns the run's state as one object: hazard
+  count, how many are live / stale / lost, coverage ratio, mean observation age,
+  coverage gaps (anything no longer live), and the five counters. The view
+  renders it rather than recomputing, so the panel and the run export agree.
+- **Outcomes panel** at the top of the right column: a verdict chip — `full
+  coverage`, `holding` (≥ 75 % live), `degraded`, `blind`, or `no hazards` —
+  over eight tiles (live hazards as `n/total`, mean observation age, coverage
+  gaps, observed, expired, stale rejected, conflicts, RTL events). Live and gap
+  counts colour amber/red as coverage falls; so do the cost counters once they
+  have fired.
+- **Footnote** breaks the gaps down as `live · stale · lost · gaps to
+  re-observe`, so it is clear whether an aircraft is looking at a hazard or the
+  last report on it is simply aging out.
+
 ## v6.10.0 – a fixed timestep
 
 The render loop called `updateSim(dt * state.speed)` with `dt` capped at 0.05 s,

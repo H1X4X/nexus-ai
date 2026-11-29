@@ -1069,6 +1069,48 @@
       return false;
     }
 
+    // A run's verdict in one object: how much of the hazard picture the fleet is
+    // actually holding under live observation, how fresh that picture is, and
+    // what the counters say the effort cost. The view renders this rather than
+    // recomputing it, so the panel and the run export cannot disagree.
+    outcomes(state = this.state) {
+      const ctx = ensureState(state);
+      const sit = this.situation() || {};
+      const liveFor = Number.isFinite(sit.liveFor) ? sit.liveFor : 7;
+      const staleFor = Number.isFinite(sit.staleFor) ? sit.staleFor : liveFor * 2;
+      const now = Number.isFinite(ctx.time) ? ctx.time : 0;
+      const features = ensureArray(ctx.features);
+      const stats = ctx.stats || {};
+      let live = 0;
+      let stale = 0;
+      let lost = 0;
+      let ageSum = 0;
+      for (const f of features) {
+        const age = Number.isFinite(f.age) ? f.age : Math.max(0, now - (f.observedAt || 0));
+        ageSum += age;
+        const shown = f.liveState || (age <= liveFor ? "live" : age <= staleFor ? "stale" : "lost");
+        if (shown === "live") live++;
+        else if (shown === "stale") stale++;
+        else lost++;
+      }
+      const hazards = features.length;
+      const gaps = stale + lost;
+      return {
+        hazards,
+        live,
+        stale,
+        lost,
+        gaps,
+        coverage: hazards ? Math.round((live / hazards) * 100) / 100 : 1,
+        meanAge: hazards ? Math.round((ageSum / hazards) * 10) / 10 : 0,
+        detected: stats.observations || 0,
+        expired: stats.expiredObservations || 0,
+        staleRejected: stats.staleRejected || 0,
+        conflicts: stats.trafficConflicts || 0,
+        rtlEvents: stats.rtlEvents || 0
+      };
+    }
+
     buildFleetSummary(drones = []) {
       return drones.map((d) => ({
         id: d.id,

@@ -1472,6 +1472,16 @@
     mFailed: $("#m-failed"),
     mShared: $("#m-shared"),
     mFresh: $("#m-fresh"),
+    outcomeVerdict: $("#outcome-verdict"),
+    outcomeLive: $("#outcome-live"),
+    outcomeAge: $("#outcome-age"),
+    outcomeGaps: $("#outcome-gaps"),
+    outcomeObserved: $("#outcome-observed"),
+    outcomeExpired: $("#outcome-expired"),
+    outcomeStale: $("#outcome-stale"),
+    outcomeConflicts: $("#outcome-conflicts"),
+    outcomeRtl: $("#outcome-rtl"),
+    outcomeNote: $("#outcome-note"),
     runSeed: $("#run-seed"),
     runScenario: $("#run-scenario"),
     runClear: $("#run-clear"),
@@ -2526,6 +2536,53 @@
     );
   }
 
+  // The run's verdict: what is held under live observation, how stale the rest
+  // is, and what the fleet spent getting it. Numbers come from the sim.
+  function updateOutcomes() {
+    if (!el.outcomeLive) return;
+    const o = droneSystem.outcomes(state);
+    const coverageTone = o.gaps === 0 ? "" : o.coverage >= 0.75 ? "warn" : "bad";
+    el.outcomeLive.textContent = o.live + "/" + o.hazards;
+    el.outcomeLive.className = coverageTone;
+    el.outcomeAge.textContent = o.hazards ? o.meanAge.toFixed(1) + "s" : "—";
+    el.outcomeAge.className = o.meanAge > 8 ? "warn" : "";
+    el.outcomeGaps.textContent = String(o.gaps);
+    el.outcomeGaps.className = coverageTone;
+    el.outcomeObserved.textContent = String(o.detected);
+    el.outcomeExpired.textContent = String(o.expired);
+    el.outcomeExpired.className = o.expired ? "warn" : "";
+    el.outcomeStale.textContent = String(o.staleRejected);
+    el.outcomeStale.className = o.staleRejected ? "warn" : "";
+    el.outcomeConflicts.textContent = String(o.conflicts);
+    el.outcomeConflicts.className = o.conflicts ? "warn" : "";
+    el.outcomeRtl.textContent = String(o.rtlEvents);
+    el.outcomeRtl.className = o.rtlEvents ? "warn" : "";
+    const verdict = !o.hazards
+      ? "no hazards"
+      : o.gaps === 0
+        ? "full coverage"
+        : o.coverage >= 0.75
+          ? "holding"
+          : o.live
+            ? "degraded"
+            : "blind";
+    const tone = verdict === "full coverage"
+      ? "ok"
+      : verdict === "holding"
+        ? "warn"
+        : verdict === "no hazards"
+          ? ""
+          : "bad";
+    el.outcomeVerdict.textContent = verdict;
+    el.outcomeVerdict.className = "mono subtle" + (tone ? " " + tone : "");
+    if (el.outcomeNote) {
+      el.outcomeNote.textContent = o.hazards
+        ? o.live + " live · " + o.stale + " stale · " + o.lost + " lost · " + o.gaps +
+          " gap" + (o.gaps === 1 ? "" : "s") + " to re-observe"
+        : "No hazards on this map yet.";
+    }
+  }
+
   function updateUI(force) {
     if (!el.simClock) return;
 
@@ -2548,6 +2605,7 @@
     el.mShared.textContent = fmtNum(state.records);
     el.mFresh.textContent = state.freshest ? Math.round(state.freshest) + "s" : "—";
     el.mFresh.className = state.freshest > 20 ? "bad" : state.freshest > 6 ? "warn" : "";
+    updateOutcomes();
 
     const coordLabel =
       state.handoverTimer > 0
