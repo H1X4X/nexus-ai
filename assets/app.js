@@ -3329,6 +3329,21 @@
     if (state.history.length > 120) state.history.shift();
   }
 
+  function smoothSeries(samples, key, radius) {
+    const out = new Array(samples.length);
+    for (let i = 0; i < samples.length; i++) {
+      let sum = 0;
+      let n = 0;
+      for (let k = i - radius; k <= i + radius; k++) {
+        if (k < 0 || k >= samples.length) continue;
+        sum += samples[k][key];
+        n++;
+      }
+      out[i] = sum / n;
+    }
+    return out;
+  }
+
   function drawTelemetryChart() {
     const canvas = el.metricsChart;
     if (!canvas) return;
@@ -3371,30 +3386,49 @@
 
     const maxBuffered = Math.max(12, ...samples.map((s) => s.buffered));
     const maxRate = Math.max(4, ...samples.map((s) => s.packetRate));
+    // Buffered records and the packet rate are bursty by nature; one sample
+    // per half second drawn raw reads as noise in a 280px panel, so those
+    // two lines are drawn through a short moving average.
     const series = [
-      { key: "connected", color: C.cyan, max: CFG.count },
-      { key: "buffered", color: C.amber, max: maxBuffered },
-      { key: "packetRate", color: C.violet, max: maxRate }
+      { color: C.cyan, max: CFG.count, values: samples.map((s) => s.connected) },
+      { color: C.amber, max: maxBuffered, values: smoothSeries(samples, "buffered", 2) },
+      { color: C.violet, max: maxRate, values: smoothSeries(samples, "packetRate", 3) }
     ];
     const xAt = (i) => pad.l + (i / (samples.length - 1)) * iw;
-
-    for (const s of series) {
-      ctx.strokeStyle = s.color;
-      ctx.lineWidth = 1.6;
+    const yAt = (v, max) => pad.t + ih - clamp(v / max, 0, 1) * ih;
+    const trace = (s) => {
       ctx.beginPath();
-      samples.forEach((sample, i) => {
-        const v = clamp(sample[s.key] / s.max, 0, 1);
+      s.values.forEach((v, i) => {
         const x = xAt(i);
-        const y = pad.t + ih - v * ih;
+        const y = yAt(v, s.max);
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       });
+    };
+
+    // Soft area under the headline series ties the panel to the legend.
+    const area = ctx.createLinearGradient(0, pad.t, 0, pad.t + ih);
+    area.addColorStop(0, "rgba(34, 211, 238, 0.20)");
+    area.addColorStop(0.65, "rgba(34, 211, 238, 0.04)");
+    area.addColorStop(1, "rgba(34, 211, 238, 0)");
+    trace(series[0]);
+    ctx.lineTo(pad.l + iw, pad.t + ih);
+    ctx.lineTo(pad.l, pad.t + ih);
+    ctx.closePath();
+    ctx.fillStyle = area;
+    ctx.fill();
+
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.lineWidth = 1.6;
+    for (const s of series) {
+      ctx.strokeStyle = s.color;
+      trace(s);
       ctx.stroke();
-      const last = samples[samples.length - 1][s.key];
-      const ly = pad.t + ih - clamp(last / s.max, 0, 1) * ih;
+      const last = s.values[s.values.length - 1];
       ctx.fillStyle = s.color;
       ctx.beginPath();
-      ctx.arc(pad.l + iw, ly, 2.3, 0, TAU);
+      ctx.arc(pad.l + iw, yAt(last, s.max), 2.3, 0, TAU);
       ctx.fill();
     }
 

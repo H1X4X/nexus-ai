@@ -4,6 +4,17 @@ This document records the v2 upgrade applied to the original single-page prototy
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
 
+## v6.7.0 – readability and finish pass
+
+Presentation only. Simulation, seeds, drone logic, the drone-system API and the camera are unchanged.
+
+- **Scenario notes fill their row** – the four guided-scenario notes sat on a fixed three-column track, so "Comms blackout" was left alone in a row with two empty cells. The track is now auto-fit, giving four columns on a wide screen, two in the middle and one on a phone.
+- **Header no longer ghosts** – the fixed header's scrolled background was translucent enough that a section heading scrolling underneath showed through the navigation. It is now near-opaque with a soft drop shadow, so the header stays legible over any section.
+- **Live state values are no longer clipped** – the distributed-architecture strip rendered each value on one nowrap line with an ellipsis, which cut off the fourth responsibility level and the bulk-channel timing. Values now wrap, so the full state stays readable.
+- **Telemetry history reads as a chart** – buffered records and packet rate are bursty by nature; one raw sample every half second drew as dense vertical noise in a 280 px panel. Those two series are now plotted through a short moving average, the connected series gets a soft gradient fill, and line joins are rounded.
+- **Hero depth** – a very faint survey grid is masked behind the hero copy, and the four hero statistics are separated by hairlines on wide screens instead of floating in one loose row.
+- **Card finish** – storage tiers and the two storage detail cards now share the lift-and-glow hover the other card grids use.
+
 ## v6.6.0 – layout and polish pass
 
 Presentation only. Simulation, seeds, drone logic, drone-system API and the camera code are unchanged.
