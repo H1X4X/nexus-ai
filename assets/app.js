@@ -7946,6 +7946,9 @@
       requestAnimationFrame(() => {
         ticking = false;
         if (header) header.classList.toggle("is-scrolled", window.scrollY > 10);
+        const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+        const readProgress = scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0;
+        if (header) header.style.setProperty("--read-progress", readProgress.toFixed(4));
         const y = window.scrollY + 150;
         let current = "";
         for (const section of sections) {

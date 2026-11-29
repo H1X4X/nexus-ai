@@ -278,6 +278,30 @@ code, kbd, .mono { font-family: var(--font-mono); }
   -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
 
+/* Read-progress hairline pinned to the bottom of the fixed header. */
+.scroll-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  background: rgba(120, 200, 230, 0.07);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.site-header.is-scrolled .scroll-progress { opacity: 1; }
+.scroll-progress span {
+  display: block;
+  height: 100%;
+  transform: scaleX(var(--read-progress, 0));
+  transform-origin: left center;
+  background: var(--grad);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.65);
+  transition: transform 0.12s linear;
+}
+
 .header-inner {
   display: flex;
   align-items: center;
@@ -436,6 +460,46 @@ main { position: relative; }
   color: var(--ink-2);
   font-size: clamp(1rem, 1.5vw, 1.12rem);
   line-height: 1.7;
+}
+
+/* On wide screens the section header runs as an editorial split: the
+   heading anchors the left column and the lead sits in the right one,
+   instead of leaving half the row empty under a 660px measure. */
+@media (min-width: 1200px) {
+  .section-head:has(> .lead) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+    column-gap: clamp(36px, 5.5vw, 88px);
+    align-items: start;
+    max-width: none;
+    margin-bottom: clamp(40px, 5vw, 64px);
+  }
+  .section-head > .eyebrow { grid-column: 1; grid-row: 1; align-self: start; }
+  .section-head > h2 {
+    grid-column: 1;
+    grid-row: 2;
+    margin-bottom: 0;
+    /* Trimmed a step so the two-line headings written into the markup
+       (heading + <br> + second line) stay two lines in the narrower column. */
+    font-size: clamp(1.85rem, 3.05vw, 2.6rem);
+  }
+  .section-head > .lead {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: end;
+    max-width: 44ch;
+    margin-bottom: 2px;
+  }
+  /* Nested headers (inside the map column) keep the compact stack. */
+  .map-copy .section-head {
+    display: block;
+    max-width: 780px;
+  }
+  .map-copy .section-head h2 { margin-bottom: 20px; }
+  .map-copy .section-head .lead {
+    max-width: 660px;
+    margin-bottom: 0;
+  }
 }
 
 .eyebrow, .card-kicker {
@@ -3183,6 +3247,7 @@ kbd {
    ============================================================ */
 
 .ops-panel-head h3 .icon {
+  display: inline-block;
   width: 13px;
   height: 13px;
   margin-right: 6px;

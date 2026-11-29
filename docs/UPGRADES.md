@@ -4,6 +4,15 @@ This document records the v2 upgrade applied to the original single-page prototy
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
 
+## v6.6.0 – layout and polish pass
+
+Presentation only. Simulation, seeds, drone logic, drone-system API and the camera code are unchanged.
+
+- **Editorial section headers** – on screens 1024 px and wider each section header is a two-column split: eyebrow and heading anchor the left column, the lead paragraph sits in the right one with a hairline rule under it. Previously the lead was capped at 660 px and every section opened with a large dead area on the right. The nested header inside the shared-map column keeps the stacked layout.
+- **Read-progress hairline** – a 2 px gradient line on the bottom edge of the fixed header tracks how far through the proposal you are. It fades in once the header gains its scrolled background and is driven from the existing scroll `requestAnimationFrame` loop with one CSS variable, so no new listener or layout read was added.
+- **Telemetry panel title fixed** – the chart glyph inside the "Telemetry history" heading was a block-level SVG under the global `svg { display: block }` reset, so it rendered on its own line and overlapped the first letters of the title. It is inline again.
+- **Honest hero HUD** – the decorative hero illustration no longer claims "drag to orbit · scroll to zoom" (it is a static SVG); it reads as a mesh visualiser instead. The footer and pill version strings now match the shipped version.
+
 ## v6.5.1 – right-drag pan follows the cursor on both axes
 
 One interaction fix on top of v6.4. Seeds, maps, scenarios, situations, drone behaviour and the drone-system API are unchanged. Left-drag orbiting is untouched.
