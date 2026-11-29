@@ -158,9 +158,11 @@
     obstacleMargin: 1,
     takeoffSeconds: 2.4,
     landingSeconds: 2.2,
-    landingClearance: 0.12,
+    landingClearance: 0.28,
     flareHeight: 2.2,
     touchdownSink: 0.3,
+    padRadius: 2.05,
+    padTop: 0.18,
     surveySeconds: 1.6,
     windDrift: 0.32,
     enduranceDrain: 0.052,
@@ -6312,7 +6314,7 @@
     for (const view of (T.droneViews || [])) {
       const d = view.d;
       // a touchdown dips the skids into the pad for a moment before it settles
-      view.grp.position.set(d.pos.x, d.pos.y - 0.1 * (d.touchdown || 0), d.pos.z);
+      view.grp.position.set(d.pos.x, d.pos.y - 0.07 * (d.touchdown || 0), d.pos.z);
       // attitude straight from the flight model: the nose (+z in model space)
       // follows heading, pitch tilts it into the acceleration, bank leans it into
       // the turn. Heading is measured from +x toward +z, hence the quarter turn.
@@ -6378,7 +6380,8 @@
       view.dust.visible = wash > 0.02;
       if (view.dust.visible) {
         const spread = 1.1 + (1 - wash) * 2.4;
-        view.dust.position.set(d.pos.x, groundY + 0.07, d.pos.z);
+        view.dust.position.set(d.pos.x,
+          Math.max(droneSystem.landingSurface(d.pos.x, d.pos.z), groundY) + 0.04, d.pos.z);
         view.dust.rotation.z = d.idx * 1.1 + t * 0.5;
         view.dust.scale.setScalar(spread * (1 + 0.04 * Math.sin(t * 6 + d.idx)));
         view.dust.material.opacity = Math.min(0.5, wash * 0.6) * (0.85 + 0.15 * Math.sin(t * 8 + d.idx));

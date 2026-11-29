@@ -50,9 +50,12 @@
     landingSeconds: 2.2,
     // Landing envelope: the last couple of metres are flown as a flare, so the
     // aircraft kisses the pad at touchdownSink instead of at full descent rate.
-    landingClearance: 0.12,
+    landingClearance: 0.28,   // skid height: a parked airframe rests on its skids
     flareHeight: 2.2,
     touchdownSink: 0.3,
+    // Outpost pads are raised discs in the scene; landings on them rest on top.
+    padRadius: 2.05,
+    padTop: 0.18,
     surveySeconds: 1.6,
     windDrift: 0.32,
     // Airframe dynamics. The aircraft is a mass with limits, not a cursor:
@@ -253,7 +256,7 @@
         d.pos = d.pos || { x: 0, y: 1, z: 0 };
         d.pos.x = start.x;
         d.pos.z = start.z;
-        d.pos.y = gh + 0.15;
+        d.pos.y = this.landingSurface(start.x, start.z) + this.config.landingClearance;
         d.cruiseAlt = gh + 5.2 + (d.idx % 4) * 0.7;
         d.heading = Math.atan2(next.z - start.z, next.x - start.x);
         d.autonomyMode = "takeoff";
@@ -527,13 +530,25 @@
       d.pos.y += d.vel.y * dt;
     }
 
+    // Landings happen on the outpost pads, which stand about 0.18 above the
+    // terrain, so the resting surface there is the pad top, not the ground.
+    landingSurface(x, z) {
+      const r = this.config.padRadius;
+      for (const post of [this.main, this.backup]) {
+        if (Math.hypot(x - post.x, z - post.z) <= r) {
+          return this.heightAt(post.x, post.z) + this.config.padTop;
+        }
+      }
+      return this.heightAt(x, z);
+    }
+
     // Ground effect: inside the last couple of metres the aircraft flares,
     // trading descent rate for a soft contact, and the wash it throws starts
     // kicking dust off the pad. Returns true on the frame it touches down.
     land(d, dt) {
       if (!d || d.landed) return false;
       const cfg = this.config;
-      const g = this.heightAt(d.pos.x, d.pos.z);
+      const g = this.landingSurface(d.pos.x, d.pos.z);
       const clearance = cfg.landingClearance;
       const height = Math.max(0, d.pos.y - g - clearance);
       const flare = clamp(height / cfg.flareHeight, 0, 1);
@@ -822,7 +837,7 @@
 
         if (d.autonomyMode === "takeoff") {
           const k = clamp(d.modeTime / this.config.takeoffSeconds, 0, 1);
-          d.pos.y = lerp(gh + 0.15, d.cruiseAlt, k);
+          d.pos.y = lerp(this.landingSurface(d.pos.x, d.pos.z) + this.config.landingClearance, d.cruiseAlt, k);
           if (k >= 1) this.setAutonomyMode(d, "route");
         } else if (d.autonomyMode === "route" || d.autonomyMode === "survey") {
           if (d.autonomyMode === "survey") {
@@ -903,7 +918,7 @@
           }
         }
 
-        d.pos.y = Math.max(d.pos.y, this.heightAt(d.pos.x, d.pos.z) + this.config.landingClearance);
+        d.pos.y = Math.max(d.pos.y, this.landingSurface(d.pos.x, d.pos.z) + this.config.landingClearance);
         if (d.autonomyMode !== "landing" && d.autonomyMode !== "hold") {
           // Endurance tracks airspeed and climb: fast and high work costs more
           // than a slow survey pass, so returns are driven by how it was flown.

@@ -16,10 +16,16 @@ kisses the pad instead of arriving at cruise descent speed.
 - **Touchdown** (`touchDown`): contact at the clearance levels the airframe
 (zero bank/pitch), zeroes residual velocity, and records a `touchdown` impulse
 that decays over a few tenths of a second.
-- **Skid dip**: the 3D model drops by `touchdown` and recovers, reading as gear
-compression rather than a snap.
+- **Pad-aware rest height** (`landingSurface`): the outposts stand on raised
+pads, so the landing surface inside `padRadius` is the terrain plus `padTop`
+(0.18), and `landingClearance` is the skid height (0.28). A parked airframe now
+sits on its skids on the pad instead of inside it, and takeoff starts from the
+same height.
+- **Skid dip**: the 3D model drops `0.07` by `touchdown` and recovers, reading as
+gear compression rather than clipping through the pad.
 - **Downwash dust**: `downwash` scales with descent rate and proximity, and
-drives a soft dust sheet on the pad that expands and fades as the props unwind.
+drives a soft dust sheet that sits on the landing surface (pad top or ground)
+and expands and fades as the props unwind.
 - **Prop spin-down**: rotor speed and disc opacity now ease to zero once the
 aircraft is parked or failed, and spin back up when it is re-tasked off the pad
 (`setAutonomyMode` clears `landed` on departure).

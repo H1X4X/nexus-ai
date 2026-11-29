@@ -291,7 +291,16 @@ test("landing flares, touches down and reports the compression", () => {
   assert.equal(d.pitch, 0);
   assert.ok(lowest < 0.4, "descent must flare, got " + lowest.toFixed(2) + " m/s");
   assert.ok(maxWash > 0.2, "rotor wash must build on the way down, got " + maxWash.toFixed(2));
-  assert.ok(d.pos.y < 0.4, "parked height must sit on the clearance");
+  const rest = sys.landingSurface(d.pos.x, d.pos.z) + sys.config.landingClearance;
+  assert.ok(Math.abs(d.pos.y - rest) < 0.05, "parked height must rest on the pad, got " + d.pos.y.toFixed(2));
+  assert.ok(rest >= sys.config.padTop + sys.config.landingClearance - 0.001, "the outpost pad lifts the rest height");
+});
+
+test("the landing surface is the pad on an outpost and the terrain elsewhere", () => {
+  const sys = makeSystem({ heightAt: (x) => x * 0.01 });
+  assert.equal(sys.landingSurface(0, 0), 0);
+  assert.equal(sys.landingSurface(sys.main.x, sys.main.z), sys.main.x * 0.01 + sys.config.padTop);
+  assert.equal(sys.landingSurface(sys.main.x + sys.config.padRadius + 0.5, sys.main.z), (sys.main.x + sys.config.padRadius + 0.5) * 0.01);
 });
 
 test("emergency descent lands a failed aircraft and stops it", () => {
