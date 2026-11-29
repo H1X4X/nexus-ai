@@ -163,6 +163,9 @@
     touchdownSink: 0.3,
     padRadius: 2.05,
     padTop: 0.18,
+    parkSlots: 6,
+    parkRadius: 1.62,
+    padApproach: 0.4,
     surveySeconds: 1.6,
     windDrift: 0.32,
     enduranceDrain: 0.052,
@@ -6071,18 +6074,19 @@
       chairBack.position.set(0, 0.72, -0.84);
       g.add(chairBack);
 
-      // comms mast with a slowly sweeping dish and a status beacon
+      // comms mast with a slowly sweeping dish and a status beacon; it stands
+      // just off the deck so the parking ring keeps a clear approach
       const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.08, 1.8, 8), metalMat);
-      mast.position.set(-1.42, 1.0, -1.0);
+      mast.position.set(-1.275, 0.9, -2.21);
       mast.castShadow = true;
       g.add(mast);
       const dish = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.16, 14, 1, true), metalMat);
-      dish.position.set(-1.42, 1.96, -1.0);
+      dish.position.set(-1.275, 1.86, -2.21);
       dish.rotation.x = -0.6;
       g.add(dish);
       const beaconMat = new THREE.MeshBasicMaterial({ color: spec.col });
       const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), beaconMat);
-      beacon.position.set(-1.42, 2.06, -1.0);
+      beacon.position.set(-1.275, 1.96, -2.21);
       g.add(beacon);
 
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({

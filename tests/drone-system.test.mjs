@@ -303,6 +303,53 @@ test("the landing surface is the pad on an outpost and the terrain elsewhere", (
   assert.equal(sys.landingSurface(sys.main.x + sys.config.padRadius + 0.5, sys.main.z), (sys.main.x + sys.config.padRadius + 0.5) * 0.01);
 });
 
+test("parking lays the whole fleet out on both pads without sharing a spot", () => {
+  const sys = makeSystem();
+  const state = makeState();
+  const drones = sys.createDrones(12, features, state);
+  const byPad = new Map();
+  const spots = new Set();
+  for (const d of drones) {
+    const spot = sys.parkTarget(d);
+    const pad = spot.post === sys.main ? "main" : "backup";
+    const key = pad + ":" + spot.x.toFixed(3) + ":" + spot.z.toFixed(3);
+    assert.ok(!spots.has(key), d.id + " shares a parking spot with another aircraft");
+    spots.add(key);
+    assert.equal(sys.landingSurface(spot.x, spot.z), sys.config.padTop, d.id + " must park on the deck");
+    assert.ok(Math.hypot(spot.x - spot.post.x, spot.z - spot.post.z) <= sys.config.padRadius - 0.35,
+      d.id + " must park inside the deck edge");
+    const peers = byPad.get(pad) || [];
+    for (const p of peers) {
+      const gap = Math.hypot(spot.x - p.x, spot.z - p.z);
+      assert.ok(gap >= 1.5, d.id + " parks too close to a neighbour, gap " + gap.toFixed(2));
+    }
+    peers.push(spot);
+    byPad.set(pad, peers);
+  }
+  assert.equal(byPad.get("main").length, 6);
+  assert.equal(byPad.get("backup").length, 6);
+});
+
+test("a recalled aircraft parks in its own slot on the deck", () => {
+  const sys = makeSystem();
+  const state = makeState();
+  const drones = sys.createDrones(12, features, state);
+  const d = drones[3];
+  d.connected = true;
+  d.battery = 90;
+  d.pos = { x: 40, y: 9, z: -40 };
+  sys.recallAll(state);
+  for (let i = 0; i < 4000 && !d.landed; i++) {
+    state.time += 1 / 30;
+    sys.updateAutonomy(1 / 30, state);
+  }
+  assert.equal(d.landed, true, "the recalled aircraft must land");
+  const spot = sys.parkTarget(d);
+  const off = Math.hypot(d.pos.x - spot.x, d.pos.z - spot.z);
+  assert.ok(off < 1, "it must touch down in its own slot, off by " + off.toFixed(2));
+  assert.equal(sys.landingSurface(d.pos.x, d.pos.z), sys.config.padTop, "the slot must be on the deck");
+});
+
 test("emergency descent lands a failed aircraft and stops it", () => {
   const sys = makeSystem();
   const state = makeState();

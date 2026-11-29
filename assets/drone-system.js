@@ -56,6 +56,12 @@
     // Outpost pads are raised discs in the scene; landings on them rest on top.
     padRadius: 2.05,
     padTop: 0.18,
+    // Parking plan: six slots per pad on a ring inside the deck, plus the
+    // distance at which an arriving aircraft stops tracking and starts its
+    // approach to the slot (close enough that it cannot touch down off the pad).
+    parkSlots: 6,
+    parkRadius: 1.62,
+    padApproach: 0.4,
     surveySeconds: 1.6,
     windDrift: 0.32,
     // Airframe dynamics. The aircraft is a mass with limits, not a cursor:
@@ -360,6 +366,32 @@
       const mainDist = Math.hypot(d.pos.x - this.main.x, d.pos.z - this.main.z);
       const backupDist = Math.hypot(d.pos.x - this.backup.x, d.pos.z - this.backup.z);
       return mainDist <= backupDist ? this.main : this.backup;
+    }
+
+    // Parking is planned, not improvised. Each aircraft owns one slot on one
+    // pad, and the slots are spread around a ring that stays inside the deck
+    // with room for the airframe, so a full recall can put the whole fleet down
+    // without two aircraft converging on the same spot or landing beside the pad.
+    parkPost(d) {
+      return ((d && d.idx) || 0) % 2 === 0 ? this.main : this.backup;
+    }
+
+    parkSlot(d) {
+      const slots = this.config.parkSlots;
+      return Math.floor(((d && d.idx) || 0) / 2) % slots;
+    }
+
+    parkTarget(d) {
+      const post = this.parkPost(d);
+      const slots = this.config.parkSlots;
+      const a = (this.parkSlot(d) / slots) * TAU + Math.PI / slots;
+      const r = this.config.parkRadius;
+      return {
+        x: post.x + Math.cos(a) * r,
+        z: post.z + Math.sin(a) * r,
+        heading: a,
+        post
+      };
     }
 
     // Probe the corridor ahead rather than a single point in front of the nose.
@@ -825,7 +857,7 @@
           if (!d.rtlNotified) {
             d.rtlNotified = true;
             const reason = reserve ? "Battery reserve reached" : ctx.recall ? "Safe recall received" : "Lost link";
-            this.log(reason + " · " + d.id + " returning to the nearest outpost", "warn");
+            this.log(reason + " · " + d.id + " returning to its outpost pad", "warn");
             this.audit("DRONE", "rtl", d.id + " · " + (reserve ? "reserve" : ctx.recall ? "manual recall" : "lost link"));
             if (ctx.stats) ctx.stats.rtlEvents = (ctx.stats.rtlEvents || 0) + 1;
           }
@@ -897,20 +929,22 @@
             }
           }
         } else if (d.autonomyMode === "rtl" || d.autonomyMode === "landing") {
-          const post = this.nearestPost(d);
-          const tx = post.x + ((d.idx % 3) - 1) * 1.8;
-          const tz = post.z + ((d.idx % 2) ? 1.8 : -1.8);
-          const dx = tx - d.pos.x;
-          const dz = tz - d.pos.z;
+          const spot = this.parkTarget(d);
+          const dx = spot.x - d.pos.x;
+          const dz = spot.z - d.pos.z;
           const dist = Math.hypot(dx, dz);
-          if (dist > 0.8 && d.autonomyMode === "rtl") {
-            const closing = Math.sqrt(2 * this.config.maxAccel * Math.max(0, dist - 0.8));
+          if (dist > this.config.padApproach && d.autonomyMode === "rtl") {
+            const approach = this.config.padApproach;
+            const closing = Math.sqrt(2 * this.config.maxAccel * Math.max(0, dist - approach));
             const speed = Math.min(this.config.cruiseSpeed * 1.15, closing);
             this.applyFlight(d, (dx / dist) * speed, (dz / dist) * speed, dt);
             this.applyAltitude(d, Math.max(gh + 2, d.cruiseAlt * 0.55), dt);
           } else {
             this.setAutonomyMode(d, "landing");
             this.settleDrone(d, dt, 2.4);
+            // Turn nose-out on the slot so the parked fleet reads as a formation.
+            const headErr = ((spot.heading - d.heading + Math.PI * 3) % TAU) - Math.PI;
+            d.heading += clamp(headErr, -this.config.maxYawRate * dt, this.config.maxYawRate * dt);
             if (this.land(d, dt)) {
               this.setAutonomyMode(d, "hold");
               if (!ctx.recall && !reserve) d.rtlNotified = false;

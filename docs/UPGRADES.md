@@ -4,6 +4,29 @@ This document records the v2 upgrade applied to the original single-page prototy
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
 
+## v6.9.1 – a parking plan on the pads
+
+A full recall used to spread aircraft over a 3.6 × 3.6 m box around each post,
+so the diagonal spots sat 2.55 m from the centre — past the 2.05 m pad — and some
+of the fleet settled on the ground beside the deck. Two aircraft could even share
+the same offset.
+
+- **Planned slots** (`parkTarget`): each aircraft owns one of six slots on one
+  pad, on a ring of `parkRadius` 1.62 m inside the deck, 1.62 m apart. Six slots
+  per pad covers the twelve-aircraft fleet exactly, so no two aircraft converge
+  on the same spot.
+- **Deck-edge clearance**: the arrival switches from tracking to approach at
+  `padApproach` 0.4 m instead of 0.8 m, so the touchdown point stays well inside
+  the pad and `landingSurface` always reports the deck.
+- **Formation heading**: a landing aircraft yaws nose-out onto its slot, so the
+  parked fleet reads as a formation rather than a pile.
+- **Comms mast** moved from the middle-left of the deck to just off its rim: it
+  occupied a slot position and would have clipped parked rotor guards.
+
+The guard rings of neighbouring aircraft still graze by a few centimetres at
+full occupancy — a 4.1 m pad cannot hold six 2.1 m-wide airframes with air
+between every rotor. Removing that would need a ~6.4 m pad.
+
 ## v6.9.0 – a real landing
 
 RTL and emergency descent used to fly down at the descent rate until the
