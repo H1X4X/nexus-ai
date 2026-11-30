@@ -4,6 +4,31 @@ This document records the v2 upgrade applied to the original single-page prototy
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
 
+## v6.13.2 – the pan follows the cursor
+
+Right-drag moved the map, but not by what the drag asked for: a 126 px drag
+shifted the ground under the stage centre by about 4.5 m against the ~19 m the
+pan scale implied, and most of the motion arrived as a sideways shear.
+
+- **The right vector had its z sign flipped.** The pan slid the rig along
+  `(cos yaw, 0, +sin yaw)` instead of `(cos yaw, 0, -sin yaw)`, which leaves only
+  `cos(2·yaw)` of the drag on the intended axis — about 27 % at the default
+  yaw of −0.65 — and pushes the rest into the perpendicular one, so the terrain
+  crawled under the cursor at an angle.
+- **The screen scale was a tuned constant** (`dist / 540`) that matched the
+  camera at no zoom level. The pan now takes its right and up axes straight from
+  the camera's world matrix and sizes the step from that camera's vertical FOV
+  and the distance the target is actually viewed from, so a drag covers the same
+  ground however far the view is pulled back.
+- **Measured in the page**: the ground point grabbed at the centre lands under
+  the cursor — 99 px of scene movement for a 100 × 30 px drag at `dist` 70 and
+  98 px at `dist` 40 (before: 32 px across and 18 px the wrong way vertically) —
+  and a 126 × 42 px drag moves the centre ground point 23.7 m instead of 4.5 m.
+  Left-drag still orbits (37.8° for a 60 px drag), right-drag still never orbits,
+  and both canvases still show the crosshair while a task is armed.
+- The target is clamped to the arena and to 0–60 m altitude, so a long diagonal
+  drag can no longer walk the rig out of the map on the vertical axis.
+
 ## v6.13.1 – right-button controls
 
 The stage's mouse handling kept one shared `dragButton` that was never reset,

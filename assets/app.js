@@ -7971,20 +7971,39 @@
   }
 
   function panCamera(dx, dy) {
-    const k = state.camGoal.dist / 540;
-    const cy = Math.cos(state.camGoal.yaw);
-    const sy = Math.sin(state.camGoal.yaw);
-    const cp = Math.cos(state.camGoal.pitch);
-    const sp = Math.sin(state.camGoal.pitch);
-    // Pan along the camera's screen axes, not along the ground plane. Sliding
-    // the target over the ground made a vertical drag fan the terrain out from
-    // the vanishing point — features left and right of centre moved sideways,
-    // so right-drag felt like its axes were swapped. Moving the rig along the
-    // screen-right and screen-up vectors keeps both axes one-to-one with the
-    // cursor at every pitch.
-    state.camGoal.target[0] -= (dx * cy - dy * sy * sp) * k;
-    state.camGoal.target[1] = clamp(state.camGoal.target[1] + dy * cp * k, 0, 40);
-    state.camGoal.target[2] += (dx * sy - dy * cy * sp) * k;
+    const cam3 = state.three && state.three.camera;
+    // Metres per pixel at the distance the target is actually viewed from. The
+    // rig's `dist` is not that distance (the camera sits further back than the
+    // goal radius), and a tuned constant got the scale wrong at every zoom, so it
+    // is taken from the live camera and the same vertical FOV the renderer uses.
+    const t = state.camGoal.target;
+    const depth = cam3 && cam3.position
+      ? Math.max(1, Math.hypot(cam3.position.x - t[0], cam3.position.y - t[1], cam3.position.z - t[2]))
+      : state.camGoal.dist;
+    const fovRad = ((cam3 ? cam3.fov : 42) * Math.PI) / 180;
+    const k = (2 * depth * Math.tan(fovRad / 2)) / (state.H || 380);
+    // Screen-plane pan: take the camera's own right and up axes straight from its
+    // world matrix so the drag follows the view at any yaw and pitch, and move the
+    // rig by the world size of the drag at the target's depth. Hand-rolled trig
+    // here had the yaw sign reflected, so the scene sheared sideways instead of
+    // following the cursor (only ~27% of the drag landed at the default angle).
+    let rx, rz, ux, uy, uz;
+    const m = cam3 && cam3.matrixWorld && cam3.matrixWorld.elements;
+    if (m) {
+      rx = m[0]; rz = m[2];
+      ux = m[4]; uy = m[5]; uz = m[6];
+    } else {
+      const cy = Math.cos(state.camGoal.yaw);
+      const sy = Math.sin(state.camGoal.yaw);
+      const cp = Math.cos(state.camGoal.pitch);
+      const sp = Math.sin(state.camGoal.pitch);
+      rx = cy; rz = -sy;
+      ux = sp * sy; uy = cp; uz = -sp * cy;
+    }
+    const limit = (WORLD.halfExtent || 39) * 1.2;
+    state.camGoal.target[0] = clamp(t[0] - dx * k * rx + dy * k * ux, -limit, limit);
+    state.camGoal.target[1] = clamp(t[1] + dy * k * uy, 0, 60);
+    state.camGoal.target[2] = clamp(t[2] - dx * k * rz + dy * k * uz, -limit, limit);
     state.camera.target[0] = state.camGoal.target[0];
     state.camera.target[1] = state.camGoal.target[1];
     state.camera.target[2] = state.camGoal.target[2];
