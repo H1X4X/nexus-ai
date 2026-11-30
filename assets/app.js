@@ -963,11 +963,23 @@
     focus: false,
     stageOnScreen: true,
     uiClock: 0,
+    step: 0,
+    horizon: 0,
+    tape: [],
+    tapeCursor: 0,
+    replaying: false,
+    seeking: false,
+    applyingTape: false,
+    scrubbing: false,
+    scrubTimer: 0,
+    startAt: 0,
+    scenarioResult: null,
+    orderRun: null,
     view: "command",
     layers: {
       links: true,
       packets: true,
-      coverage: false,
+      coverage: true,
       observations: true,
       features: true,
       labels: true,
@@ -1119,6 +1131,7 @@
     state.featureSignature = "";
     // Build terrain AFTER features so the 3D feature markers match this map.
     buildTerrain(state.mapId);
+    renderOrderChips();
   }
 
   function angleBetween(a, b) {
@@ -1483,10 +1496,20 @@
     outcomeConflicts: $("#outcome-conflicts"),
     outcomeRtl: $("#outcome-rtl"),
     outcomeNote: $("#outcome-note"),
+    scenarioCheck: $("#scenario-check"),
+    scenarioCheckScore: $("#scenario-check-score"),
+    scenarioCheckList: $("#scenario-check-list"),
+    scenarioCheckNote: $("#scenario-check-note"),
     runSeed: $("#run-seed"),
     runScenario: $("#run-scenario"),
     runClear: $("#run-clear"),
     runClock: $("#run-clock"),
+    runScrub: $("#run-scrub"),
+    runScrubTime: $("#run-scrub-time"),
+    aiOrderForm: $("#ai-order-form"),
+    aiOrderInput: $("#ai-order"),
+    aiOrderChips: $("#ai-order-chips"),
+    aiOrderReply: $("#ai-order-reply"),
     runCopy: $("#run-copy"),
     runExport: $("#run-export"),
     runCsv: $("#run-csv"),
@@ -1937,6 +1960,7 @@
   }
 
   function toast(message, tone) {
+    if (state.seeking) return;
     if (!el.stageToast) return;
     el.stageToast.textContent = message;
     el.stageToast.className = "stage-toast is-visible" + (tone ? " " + tone : "");
@@ -2072,14 +2096,14 @@
     updateUI(true);
   }
 
-  function isolateDrone() {
+  function isolateDrone(preferredId) {
     const candidates = state.drones.filter((d) => !d.failed);
     if (!candidates.length) {
       toast("No active drone to isolate.", "warn");
       return;
     }
     let d = state.selected && state.selected.startsWith("D")
-      ? candidates.find((x) => x.id === state.selected)
+      ? candidates.find((x) => x.id === (preferredId || state.selected))
       : null;
     if (!d) d = candidates.find((x) => !x.trusted) || pick(candidates);
     d.trusted = !d.trusted;
@@ -2112,7 +2136,8 @@
       return;
     }
     const e = pick(candidates);
-    state.severed.push({ a: e.a, b: e.b, born: state.time });
+            state.severed.push({ a: e.a, b: e.b, born: state.time });
+        recordInput("severLink", { a: e.a, b: e.b });
     if (state.severed.length > CFG.maxSevered) state.severed.shift();
     logEvent("Link " + e.a + " ↔ " + e.b + " severed — searching for an alternate route", "warn");
     toast("Link " + e.a + " ↔ " + e.b + " cut. The mesh is rerouting.", "warn");
@@ -2213,6 +2238,87 @@
     updateUI(true);
   }
 
+  /* Pass/fail criteria for the guided scenarios. They read the same state the
+     panels do, so the verdict a visitor sees is the one the suite asserts. */
+  const SCENARIO_CHECKPOINT = 45;
+  const SCENARIO_CHECKS = {
+    mesh: [
+      { id: "partition", label: "Eastern corridor is partitioned", test: (m) => m.groups.length >= 1 },
+      { id: "fleet", label: "The fleet keeps flying", test: (m) => m.failedDrones.length === 0 && m.drones.every((d) => d.trusted) },
+      { id: "authority", label: "No split-brain promotion", test: (m) => m.acting === "MAIN" && m.epoch === 1 }
+    ],
+    main: [
+      { id: "handover", label: "Backup took authority", test: (m) => m.acting === "BKUP" && !m.mainActive && m.backupActive },
+      { id: "epoch", label: "New term and epoch issued", test: (m) => m.epoch > 1 && m.term > 1 && m.failovers >= 1 },
+      { id: "trust", label: "No aircraft lost in the handover", test: (m) => m.failedDrones.length === 0 && m.drones.every((d) => d.trusted) }
+    ],
+    drone: [
+      {
+        id: "lost",
+        label: "D07 is down and has landed",
+        test: (m) => m.failedDrones.indexOf("D07") >= 0 && m.drones.some((d) => d.id === "D07" && d.landed)
+      },
+      {
+        id: "fleet",
+        label: "The other eleven keep flying",
+        test: (m) => m.failedDrones.length === 1 && m.drones.filter((d) => !d.failed).length === 11
+      },
+      { id: "coverage", label: "The shared map still has fresh cover", test: (m) => m.outcomes.live + m.outcomes.stale > 0 }
+    ],
+    blackout: [
+      {
+        id: "lost",
+        label: "Only the injected aircraft is lost",
+        test: (m) => m.failedDrones.length === 1 && m.failedDrones.indexOf("D05") >= 0
+      },
+      {
+        id: "partition",
+        label: "Interference and partition are visible",
+        test: (m) => m.storm && m.interference && m.severed.length >= 1 && (m.groups.length >= 1 || !m.acting)
+      },
+      { id: "buffer", label: "Records buffer instead of being lost", test: (m) => m.buffered > 0 }
+    ]
+  };
+
+  function scenarioMetrics() {
+    return {
+      time: state.time,
+      drones: state.drones,
+      groups: state.groups,
+      acting: state.acting,
+      epoch: state.coordination.epoch,
+      term: state.coordination.term,
+      failovers: state.stats.failovers,
+      failedDrones: state.failedDrones,
+      mainActive: state.main.active,
+      backupActive: state.backup.active,
+      storm: state.storm,
+      interference: state.interference,
+      severed: state.severed,
+      buffered: state.buffered,
+      outcomes: droneSystem.outcomes(state)
+    };
+  }
+
+  // Pending until the checkpoint, then a frozen result captured from the run so
+  // a later restore or rewind does not rewrite the verdict a run earned.
+  function scenarioStatus() {
+    const checks = state.scenario ? SCENARIO_CHECKS[state.scenario] : null;
+    if (!checks) return null;
+    if (state.time < SCENARIO_CHECKPOINT) {
+      return {
+        scenario: state.scenario, pending: true, at: SCENARIO_CHECKPOINT,
+        passed: 0, total: checks.length, results: []
+      };
+    }
+    const m = scenarioMetrics();
+    const results = checks.map((check) => ({ id: check.id, label: check.label, pass: !!check.test(m) }));
+    return {
+      scenario: state.scenario, pending: false, at: SCENARIO_CHECKPOINT,
+      passed: results.filter((r) => r.pass).length, total: results.length, results: results
+    };
+  }
+
   function applyScenarioFaults(name) {
     if (name === "mesh") {
       state.storm = true;
@@ -2282,6 +2388,13 @@
     }
     setSeed(state.seed);
     state.time = 0;
+    state.step = 0;
+    state.tapeCursor = 0;
+    state.uiClock = 0;
+    if (!opts.keepTape) {
+      state.tape.length = 0;
+      state.horizon = 0;
+    }
     state.paused = false;
     state.speed = 1;
     state.records = 179;
@@ -2297,6 +2410,8 @@
     state.view = "command";
     state.recall = false;
     state.stats = { packets: 0, failovers: 0, reconciliations: 0, observations: 0, expiredObservations: 0, staleRejected: 0 };
+    state.scenarioResult = null;
+    state.orderRun = null;
     state.audit = [];
     state.auditSeq = 0;
     state.observations = [];
@@ -2318,6 +2433,7 @@
     state.historyPackets = 0;
     state.highlightFeature = null;
     state.highlightUntil = 0;
+    resetCoverage();
     clearFaults();
     makeStars();
     for (const d of state.drones) {
@@ -2423,32 +2539,50 @@
       auditEvent("ADMIN", action, "authorised · epoch " + state.coordination.epoch + " · seq " + state.coordination.commandSeq);
     }
     switch (action) {
-      case "severLink":
+      case "severLink": {
+        const before = state.severed.length;
         severLink();
+        const cut = state.severed.length > before ? state.severed[state.severed.length - 1] : null;
+        recordInput("severLink", cut ? { a: cut.a, b: cut.b } : null);
         break;
+      }
       case "interference":
         toggleInterference();
+        recordInput("interference", true);
         break;
       case "storm":
         toggleStorm();
+        recordInput("storm", true);
         break;
       case "main":
         toggleMain();
+        recordInput("main", true);
         break;
       case "backup":
         toggleBackup();
+        recordInput("backup", true);
         break;
-      case "failDrone":
+      case "failDrone": {
+        const before = state.failedDrones.slice();
         failDrone();
+        const lost = state.failedDrones.filter((id) => before.indexOf(id) < 0)[0] || null;
+        recordInput("failDrone", lost);
         break;
-      case "isolate":
+      }
+      case "isolate": {
+        const before = state.drones.map((d) => d.trusted);
         isolateDrone();
+        const changed = state.drones.findIndex((d, i) => d.trusted !== before[i]);
+        recordInput("isolate", changed >= 0 ? state.drones[changed].id : null);
         break;
+      }
       case "recall":
         runRecall();
+        recordInput("recall", true);
         break;
       case "restore":
         restoreAll();
+        recordInput("restore", true);
         break;
       default:
         break;
@@ -2599,9 +2733,12 @@
 
   function updateUI(force) {
     if (!el.simClock) return;
+    // A seek replays thousands of steps; the panel is refreshed once at the end.
+    if (state.seeking) return;
 
     el.simClock.textContent = fmtClock(state.time);
     if (el.runClock) el.runClock.textContent = fmtClock(state.time);
+    updateScrubber();
     const ops = opsState();
     el.simState.textContent = ops.label;
     el.simState.className = "ops-state" + (ops.tone ? " " + ops.tone : "");
@@ -2620,6 +2757,7 @@
     el.mFresh.textContent = state.freshest ? Math.round(state.freshest) + "s" : "—";
     el.mFresh.className = state.freshest > 20 ? "bad" : state.freshest > 6 ? "warn" : "";
     updateOutcomes();
+    updateScenarioCheck();
 
     const coordLabel =
       state.handoverTimer > 0
@@ -2705,6 +2843,51 @@
     drawTelemetryChart();
   }
 
+  let scenarioCheckKey = "";
+  function updateScenarioCheck() {
+    const node = el.scenarioCheck;
+    if (!node) return;
+    const status = state.scenarioResult || scenarioStatus();
+    if (!status) {
+      node.hidden = true;
+      scenarioCheckKey = "";
+      return;
+    }
+    node.hidden = false;
+    const key = [
+      status.scenario,
+      status.pending ? "pending" : "done",
+      status.passed,
+      status.total,
+      (status.results || []).map((r) => (r.pass ? "1" : "0")).join("")
+    ].join("|");
+    if (key === scenarioCheckKey) return;
+    scenarioCheckKey = key;
+    if (el.scenarioCheckScore) {
+      el.scenarioCheckScore.textContent = status.pending
+        ? "checks at " + fmtClock(status.at)
+        : status.passed + "/" + status.total + " passed";
+      el.scenarioCheckScore.className =
+        "mono subtle" + (status.pending ? "" : status.passed === status.total ? " ok" : " bad");
+    }
+    if (el.scenarioCheckList) {
+      el.scenarioCheckList.innerHTML = "";
+      for (const check of status.results) {
+        const li = document.createElement("li");
+        li.className = "scenario-check-item " + (check.pass ? "ok" : "bad");
+        li.textContent = (check.pass ? "✓ " : "✗ ") + check.label;
+        el.scenarioCheckList.appendChild(li);
+      }
+    }
+    if (el.scenarioCheckNote) {
+      el.scenarioCheckNote.textContent = status.pending
+        ? "This scenario is checked against its criteria after " + status.at + " simulated seconds."
+        : status.passed === status.total
+          ? "All criteria held at " + fmtClock(status.at) + "."
+          : "One or more criteria failed at " + fmtClock(status.at) + ".";
+    }
+  }
+
   function updatePauseButton() {
     if (!el.simPause) return;
     el.simPause.setAttribute("aria-pressed", String(state.paused));
@@ -2734,6 +2917,7 @@
     if (el.runScenario) el.runScenario.textContent = scenarioLabel();
     if (el.runClock) el.runClock.textContent = fmtClock(state.time);
     if (el.runClear) el.runClear.hidden = !state.scenario;
+    updateScrubber();
   }
 
   function clearScenario() {
@@ -2744,6 +2928,185 @@
     syncURL();
   }
 
+  /* ---------------- run tape: deterministic rewind --------------
+     The sim is a pure function of (seed, map, situation, scenario) plus the
+     operator's inputs, and every input lands on a fixed-step boundary. Keeping
+     those inputs by step is enough to rebuild any moment of a run: replay the
+     scenario from T+00:00 and re-apply each input at the step it was made.
+     Nothing but the tape is stored, so a shared moment stays small and exact. */
+
+  const SEEK_MAX_SECONDS = 900;
+  const TAPE_CODES = {
+    severLink: "L", interference: "I", storm: "S", main: "M", backup: "B",
+    failDrone: "D", isolate: "X", recall: "R", restore: "F", task: "T", resume: "P"
+  };
+  const TAPE_KINDS = {
+    L: "severLink", I: "interference", S: "storm", M: "main", B: "backup",
+    D: "failDrone", X: "isolate", R: "recall", F: "restore", T: "task", P: "resume"
+  };
+
+  function recordInput(kind, arg) {
+    if (state.replaying || state.seeking || state.applyingTape) return;
+    // A new input at this step replaces whatever the old timeline had later, so
+    // rewinding and acting again forks the run instead of double-applying it.
+    while (state.tape.length && state.tape[state.tape.length - 1].step > state.step) {
+      state.tape.pop();
+    }
+    state.tape.push({
+      step: state.step,
+      kind: kind,
+      arg: arg === undefined ? null : arg,
+      applied: true
+    });
+    state.tapeCursor = Math.min(state.tapeCursor, state.tape.length);
+    state.horizon = Math.max(state.horizon, state.step);
+  }
+
+  function drainTape(step) {
+    const tape = state.tape;
+    while (state.tapeCursor < tape.length && tape[state.tapeCursor].step <= step) {
+      const entry = tape[state.tapeCursor++];
+      if (entry.applied) continue;
+      entry.applied = true;
+      applyTapeEntry(entry);
+    }
+  }
+
+  function applyTapeEntry(entry) {
+    state.applyingTape = true;
+    try {
+      if (entry.kind === "severLink" && entry.arg) {
+        state.severed.push({ a: entry.arg.a, b: entry.arg.b, born: state.time });
+        if (state.severed.length > CFG.maxSevered) state.severed.shift();
+        logEvent("Link " + entry.arg.a + " ↔ " + entry.arg.b + " severed — searching for an alternate route", "warn");
+        computeNetwork();
+        updateUI(true);
+      } else if (entry.kind === "failDrone") {
+        failDrone(entry.arg, true);
+      } else if (entry.kind === "isolate") {
+        isolateDrone(entry.arg);
+      } else if (entry.kind === "task" && entry.arg) {
+        sendDroneTo(entry.arg.id, { x: entry.arg.x, z: entry.arg.z });
+      } else if (entry.kind === "resume") {
+        resumeRoute(entry.arg);
+      } else {
+        runAction(entry.kind);
+      }
+    } finally {
+      state.applyingTape = false;
+    }
+  }
+
+  function encodeTape(limitStep) {
+    const parts = [];
+    const coord = (v) => Math.round(Number(v) * 100) / 100;
+    for (const entry of state.tape) {
+      if (entry.step > limitStep) continue;
+      const code = TAPE_CODES[entry.kind];
+      if (!code) continue;
+      const fields = [entry.step.toString(36), code];
+      if (entry.kind === "severLink" && entry.arg) {
+        fields.push(entry.arg.a, entry.arg.b);
+      } else if (entry.kind === "task" && entry.arg) {
+        fields.push(entry.arg.id, coord(entry.arg.x), coord(entry.arg.z));
+      } else if (entry.arg) {
+        fields.push(entry.arg);
+      }
+      parts.push(fields.join(","));
+    }
+    return parts.join(";");
+  }
+
+  function decodeTape(raw) {
+    const entries = [];
+    if (raw) {
+      for (const part of String(raw).split(";")) {
+        const fields = part.split(",");
+        if (fields.length < 2) continue;
+        const step = parseInt(fields[0], 36);
+        const kind = TAPE_KINDS[fields[1]];
+        if (!kind || !isFinite(step) || step < 0) continue;
+        let arg = null;
+        if (kind === "severLink") {
+          if (fields.length < 4) continue;
+          arg = { a: fields[2], b: fields[3] };
+        } else if (kind === "task") {
+          if (fields.length < 5) continue;
+          const x = Number(fields[3]);
+          const z = Number(fields[4]);
+          if (!isFinite(x) || !isFinite(z)) continue;
+          arg = { id: fields[2], x: x, z: z };
+        } else if (fields[2]) {
+          arg = fields[2];
+        }
+        entries.push({ step: step, kind: kind, arg: arg, applied: false });
+      }
+    }
+    entries.sort((a, b) => a.step - b.step);
+    return entries;
+  }
+
+  function updateScrubber() {
+    if (!el.runScrub) return;
+    const stepSize = droneSystem.config.simStep;
+    const max = Math.max(state.horizon, 1);
+    if (el.runScrub.max !== String(max)) el.runScrub.max = String(max);
+    if (!state.scrubbing) el.runScrub.value = String(Math.min(state.step, max));
+    el.runScrub.disabled = state.horizon < 1;
+    if (el.runScrubTime) {
+      const shown = state.scrubbing ? Number(el.runScrub.value) : state.step;
+      el.runScrubTime.textContent = fmtClock(shown * stepSize);
+    }
+  }
+
+  // Rebuild the run at `target` fixed steps from T+00:00. Replay rather than
+  // snapshot: the tape is tiny, and re-running the same steps keeps a rewind
+  // bit-identical to the live run instead of accumulating saved state.
+  function seekToStep(target, opts) {
+    const options = opts || {};
+    if (state.seeking) return;
+    const stepSize = droneSystem.config.simStep;
+    const maxSteps = Math.round(SEEK_MAX_SECONDS / stepSize);
+    const goal = clamp(Math.round(Number(target) || 0), 0, maxSteps);
+    if (goal === state.step && !options.force) return;
+    const cam = {
+      yaw: state.camGoal.yaw,
+      pitch: state.camGoal.pitch,
+      dist: state.camGoal.dist,
+      target: state.camGoal.target.slice(),
+      auto: state.camGoal.auto
+    };
+    const view = state.view;
+    state.seeking = true;
+    state.replaying = true;
+    resetSim({ keepTape: true, silent: true });
+    state.tapeCursor = 0;
+    for (const entry of state.tape) entry.applied = false;
+    while (state.step < goal) updateSim(stepSize);
+    drainTape(state.step);
+    state.replaying = false;
+    state.seeking = false;
+    state.paused = true;
+    state.camGoal.yaw = cam.yaw;
+    state.camGoal.pitch = cam.pitch;
+    state.camGoal.dist = cam.dist;
+    state.camGoal.target = cam.target;
+    state.camGoal.auto = cam.auto;
+    state.camera.yaw = cam.yaw;
+    state.camera.pitch = cam.pitch;
+    state.camera.dist = cam.dist;
+    state.camera.target = cam.target.slice();
+    if (view !== state.view) setView(view, true);
+    updatePauseButton();
+    updateUI(true);
+    updateRunMeta();
+    render(performance.now() / 1000);
+    syncURL();
+    if (!options.silent) {
+      toast("Rewound to " + fmtClock(state.time) + " — the run is paused here.", "");
+    }
+  }
+
   function buildShareURL(anchor) {
     const url = new URL(window.location.href);
     url.searchParams.set("seed", String(state.seed));
@@ -2751,6 +3114,14 @@
     else url.searchParams.delete("scenario");
     url.searchParams.set("map", state.mapId);
     url.searchParams.set("situation", state.situation);
+    // `t` is the moment, `ops` the operator inputs that led to it. Together they
+    // reopen the same instant, not just the same initial conditions.
+    const seconds = Math.round(state.step * droneSystem.config.simStep * 10) / 10;
+    if (seconds > 0) url.searchParams.set("t", seconds.toFixed(1));
+    else url.searchParams.delete("t");
+    const ops = encodeTape(state.step);
+    if (ops) url.searchParams.set("ops", ops);
+    else url.searchParams.delete("ops");
     if (anchor && !url.hash) url.hash = "simulator";
     return url.toString();
   }
@@ -2781,6 +3152,11 @@
     state.mapId = MAPS[mapParam] ? mapParam : "wildfire";
     const situationParam = (params.get("situation") || "").toLowerCase();
     state.situation = SITUATIONS[situationParam] ? situationParam : "routine";
+    const tParam = Number(params.get("t"));
+    state.startAt = isFinite(tParam) && tParam > 0 ? Math.min(tParam, SEEK_MAX_SECONDS) : 0;
+    state.tape = decodeTape(params.get("ops"));
+    state.tapeCursor = 0;
+    state.horizon = state.tape.length ? state.tape[state.tape.length - 1].step : 0;
   }
 
   async function copyRunLink() {
@@ -3271,9 +3647,16 @@
      ============================================================ */
 
   function updateSim(dt) {
+    // Operator inputs recorded at step N are applied at the boundary before
+    // step N+1, so replaying the same steps reproduces the same run.
+    drainTape(state.step);
     state.time += dt;
+    state.step++;
+    if (state.step > state.horizon) state.horizon = state.step;
     updateAutonomy(dt);
     updateMapFeatures(dt);
+    advanceOrder();
+    stampCoverage(dt);
 
     const coord = state.coordination;
     coord.heartbeats.MAIN = state.main.active ? 0 : coord.heartbeats.MAIN + dt;
@@ -3389,6 +3772,9 @@
     }
 
     sampleTelemetry(dt);
+    if (state.scenario && !state.scenarioResult && state.time >= SCENARIO_CHECKPOINT) {
+      state.scenarioResult = scenarioStatus();
+    }
 
     state.uiClock += dt;
     if (state.uiClock >= 0.16) {
@@ -4795,6 +5181,146 @@
     T.renderer.setSize(state.W, state.H, false);
     T.camera.aspect = state.W / state.H;
     T.camera.updateProjectionMatrix();
+  }
+
+  /* ---------------- swept coverage ----------------
+     Each aircraft stamps the ground its sensor can see into a coarse grid, and
+     every cell keeps the time it was last swept. The layer therefore decays
+     with the same observation TTL the shared map uses: cyan is fresh, amber is
+     stale, and the empty cells are the geography of the coverage gaps. */
+  const COVER_N = 48;
+  const COVER_STAMP = 0.25;
+  const COVER_FRESH = 7;
+  const COVER_TTL = CFG.observationTtl;
+
+  function ensureCoverage() {
+    if (!state.cover) {
+      state.cover = new Float32Array(COVER_N * COVER_N);
+      state.cover.fill(-1e6);
+    }
+    return state.cover;
+  }
+
+  function resetCoverage() {
+    ensureCoverage().fill(-1e6);
+    state.coverAcc = 0;
+    state.coverVersion = (state.coverVersion || 0) + 1;
+  }
+
+  function stampCoverage(dt) {
+    ensureCoverage();
+    if (!state.layers.coverage) return;
+    state.coverAcc = (state.coverAcc || 0) + dt;
+    if (state.coverAcc < COVER_STAMP) return;
+    // Fixed cadence keeps the sweep deterministic at any frame rate.
+    state.coverAcc = 0;
+    const half = WORLD.halfExtent;
+    const cell = (half * 2) / COVER_N;
+    const range = CFG.sensorRange;
+    const cone = Math.cos((CFG.sensorFov * Math.PI) / 360);
+    const now = state.time;
+    const grid = state.cover;
+    for (const d of state.drones) {
+      if (d.failed || !d.trusted) continue;
+      if (d.pos.y - heightAt(d.pos.x, d.pos.z) < 1.2) continue;
+      const hx = Math.cos(d.heading);
+      const hz = Math.sin(d.heading);
+      const i0 = Math.max(0, Math.floor((d.pos.x - range + half) / cell));
+      const i1 = Math.min(COVER_N - 1, Math.floor((d.pos.x + range + half) / cell));
+      const j0 = Math.max(0, Math.floor((d.pos.z - range + half) / cell));
+      const j1 = Math.min(COVER_N - 1, Math.floor((d.pos.z + range + half) / cell));
+      for (let j = j0; j <= j1; j++) {
+        const cz = -half + (j + 0.5) * cell;
+        for (let i = i0; i <= i1; i++) {
+          const cx = -half + (i + 0.5) * cell;
+          const dx = cx - d.pos.x;
+          const dz = cz - d.pos.z;
+          const dist2 = dx * dx + dz * dz;
+          if (dist2 > range * range) continue;
+          const dist = Math.sqrt(dist2);
+          // Sensor cone: outline the ground the forward FOV actually covers.
+          if (dist > 0.6 && (dx * hx + dz * hz) / dist < cone) continue;
+          grid[j * COVER_N + i] = now;
+        }
+      }
+    }
+    state.coverVersion = (state.coverVersion || 0) + 1;
+  }
+
+  function ensureCoverCanvas() {
+    if (state.coverCanvas) return state.coverCanvas;
+    const canvas = document.createElement("canvas");
+    canvas.width = COVER_N;
+    canvas.height = COVER_N;
+    state.coverCanvas = canvas;
+    state.coverCtx = canvas.getContext("2d");
+    return canvas;
+  }
+
+  function paintCoverage() {
+    if (!state.cover) return;
+    if ((state.coverPainted || 0) === (state.coverVersion || 0)) return;
+    const canvas = ensureCoverCanvas();
+    const ctx = state.coverCtx || canvas.getContext("2d");
+    if (!ctx) return;
+    state.coverPainted = state.coverVersion || 0;
+    ctx.clearRect(0, 0, COVER_N, COVER_N);
+    const now = state.time;
+    const staleAt = COVER_FRESH / COVER_TTL;
+    for (let j = 0; j < COVER_N; j++) {
+      for (let i = 0; i < COVER_N; i++) {
+        const age = now - state.cover[j * COVER_N + i];
+        if (!(age >= 0) || age > COVER_TTL) continue;
+        const t = clamp(age / COVER_TTL, 0, 1);
+        const k = clamp((t - staleAt) / (1 - staleAt), 0, 1);
+        const r = Math.round(lerp(34, 251, k));
+        const g = Math.round(lerp(211, 191, k));
+        const b = Math.round(lerp(238, 36, k));
+        ctx.fillStyle = "rgba(" + r + "," + g + "," + b + "," + (0.62 * (1 - t) + 0.05).toFixed(3) + ")";
+        ctx.fillRect(i, j, 1, 1);
+      }
+    }
+    if (state.coverTex) state.coverTex.needsUpdate = true;
+  }
+
+  // A geographic inset so the topology view shows where the sweep is thin.
+  function drawCoverageMap() {
+    if (!state.layers.coverage || !state.cover) return;
+    paintCoverage();
+    const canvas = ensureCoverCanvas();
+    const ctx = state.ctx;
+    const W = state.W;
+    const size = Math.max(96, Math.min(150, Math.min(W, state.H) * 0.3));
+    const x = W - size - 16;
+    const y = 16;
+    const half = WORLD.halfExtent;
+    const span = half * 2;
+    ctx.save();
+    ctx.fillStyle = "rgba(4, 12, 20, 0.82)";
+    ctx.strokeStyle = "rgba(103, 232, 249, 0.24)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.rect(x, y, size, size);
+    ctx.fill();
+    ctx.stroke();
+    ctx.drawImage(canvas, x, y, size, size);
+    const px = (v) => x + ((v + half) / span) * size;
+    const py = (v) => y + ((v + half) / span) * size;
+    ctx.fillStyle = "#fbbf24";
+    ctx.beginPath();
+    ctx.arc(px(MAIN_POS.x), py(MAIN_POS.z), 2.1, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "#22d3ee";
+    ctx.beginPath();
+    ctx.arc(px(BKUP_POS.x), py(BKUP_POS.z), 2.1, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "rgba(103, 232, 249, 0.72)";
+    ctx.font = "7px 'JetBrains Mono', monospace";
+    ctx.textAlign = "left";
+    ctx.fillText("SWEPT COVERAGE", x + 4, y - 5);
+    ctx.fillStyle = "rgba(251, 191, 36, 0.75)";
+    ctx.fillText("CYAN FRESH · AMBER STALE", x + 4, y + size + 10);
+    ctx.restore();
   }
 
   function buildThreeMap(mapId) {
@@ -6236,6 +6762,34 @@
       coverageGroup.add(c);
     }
     coverageGroup.visible = false;
+    // Swept-coverage field: one terrain-following plane textured with the
+    // decaying grid, so gaps read as holes in the sweep instead of a count.
+    const coverGeo = new THREE.PlaneGeometry(WORLD.halfExtent * 2, WORLD.halfExtent * 2, 72, 72);
+    coverGeo.rotateX(-Math.PI / 2);
+    const coverPos = coverGeo.attributes.position;
+    const coverUv = coverGeo.attributes.uv;
+    const coverHalf = WORLD.halfExtent;
+    const coverSpan = coverHalf * 2;
+    for (let v = 0; v < coverPos.count; v++) {
+      const vx = coverPos.getX(v);
+      const vz = coverPos.getZ(v);
+      coverPos.setY(v, heightAt(vx, vz) + 0.22);
+      coverUv.setXY(v, (vx + coverHalf) / coverSpan, (vz + coverHalf) / coverSpan);
+    }
+    coverPos.needsUpdate = true;
+    coverUv.needsUpdate = true;
+    const coverTex = new THREE.CanvasTexture(ensureCoverCanvas());
+    coverTex.flipY = false;
+    coverTex.minFilter = THREE.LinearFilter;
+    coverTex.magFilter = THREE.LinearFilter;
+    const coverMesh = new THREE.Mesh(
+      coverGeo,
+      new THREE.MeshBasicMaterial({ map: coverTex, transparent: true, opacity: 0.92, depthWrite: false })
+    );
+    coverMesh.visible = false;
+    coverMesh.renderOrder = 3;
+    env.add(coverMesh);
+    state.coverTex = coverTex;
     env.add(coverageGroup);
     T.mapGroup = env;
     T.waterMat = waterMat;
@@ -6255,6 +6809,7 @@
     T.pktPts = pktPts; T.pktPos = pktPos; T.pktCol = pktCol;
     T.stormMesh = stormMesh; T.stormEdge = stormEdge; T.interMesh = interMesh;
     T.gridGroup = gridGroup; T.coverageGroup = coverageGroup; T.treeGroup = treeGroup;
+    T.coverMesh = coverMesh;
     T.roadGroup = roadGroup;
     T.raycaster = T.raycaster || new THREE.Raycaster();
   }
@@ -6549,6 +7104,10 @@
       T.stormEdge.visible = state.storm;
       T.interMesh.visible = state.interference;
       T.interMesh.position.y = heightAt(ZONE_POS.x, ZONE_POS.z) + 1.3;
+      if (T.coverMesh) {
+        T.coverMesh.visible = state.layers.coverage;
+        if (T.coverMesh.visible) paintCoverage();
+      }
       T.gridGroup.visible = state.layers.grid;
       T.coverageGroup.visible = state.layers.coverage;
       if (T.coverageGroup.visible) {
@@ -6655,6 +7214,7 @@
     const result = droneSystem.dispatchTo(d, target, feature);
     if (!result) return;
     state.selected = d.id;
+    recordInput("task", { id: d.id, x: point.x, z: point.z });
     const what = feature
       ? feature.label || feature.id
       : Math.round(target.x) + ", " + Math.round(target.z);
@@ -6675,10 +7235,188 @@
     }
     const plan = droneSystem.resumeMission(d);
     if (!plan) return;
+    recordInput("resume", d.id);
     logEvent("Operator task · " + d.id + " resumed " + plan.mission, "ok");
     auditEvent("OPERATOR", "resume", d.id + " · " + plan.mission);
     toast(d.id + " resumed its " + plan.mission + " route.", "ok");
     updateUI(true);
+  }
+
+  /* ---------------- mission AI console ----------------
+     The order parser is rule-based and runs inside this page, so an order is
+     as reproducible as a click: each dispatched aircraft is recorded on the
+     run tape at the step the order was issued, and replay rebuilds it. */
+
+  // Ring offsets keep a multi-aircraft order from stacking every aircraft on
+  // one waypoint. The first aircraft takes the centre, the rest spread around
+  // it inside sensor range so their sweeps overlap instead of duplicating.
+  const ORDER_OFFSETS = [
+    [0, 0], [1, 0], [0.5, 0.87], [-0.5, 0.87],
+    [-1, 0], [-0.5, -0.87], [0.5, -0.87], [0, 1]
+  ];
+  const ORDER_HELP =
+    "Orders I understand: “scan the fire”, “inspect survivor 1”, “scan the north-east sector”, " +
+    "“scan the whole area”, “recall the fleet”, “resume routes”. Chain steps with “then”: " +
+    "“scan the fire then resume routes”. Parsing runs locally — no data leaves the page.";
+  // A chained step waits this long for its aircraft to report completion before
+  // moving on anyway, so one stuck aircraft cannot stall the rest of the order.
+  const ORDER_STEP_TIMEOUT = 75;
+
+  function setOrderReply(text, tone) {
+    if (!el.aiOrderReply) return;
+    el.aiOrderReply.textContent = text;
+    el.aiOrderReply.className = "ai-order-reply" + (tone ? " " + tone : "");
+  }
+
+  function renderOrderChips() {
+    if (!el.aiOrderChips) return;
+    const chips = state.features.slice(0, 3).map((f) => ({
+      label: "Scan " + f.label,
+      order: "scan " + f.label + " with two drones"
+    }));
+    chips.push({ label: "North-east sweep", order: "scan the north-east sector with three drones" });
+    chips.push({ label: "Fire → resume", order: "scan the fire then resume routes" });
+    chips.push({ label: "Recall fleet", order: "recall the fleet" });
+    el.aiOrderChips.innerHTML = chips.map((c) =>
+      '<button type="button" class="ai-order-chip" data-order="' +
+      c.order.replace(/"/g, "&quot;") + '">' + c.label + "</button>"
+    ).join("");
+  }
+
+  function stepLabel(step) {
+    return step.intent === "scan" ? step.label : step.intent;
+  }
+
+  // Runs one parsed step and returns the aircraft it assigned (none for
+  // fleet-wide actions) plus the sentence the console echoes for it.
+  function executeOrderStep(step, index, total) {
+    const tag = total > 1 ? "step " + (index + 1) + "/" + total + " · " : "";
+
+    if (step.intent === "recall") {
+      runAction("recall");
+      logEvent("Mission AI · " + tag + "recall — fleet returning to the outposts", "warn");
+      return { ids: [], reply: "The fleet is returning to the outposts." };
+    }
+
+    if (step.intent === "resume") {
+      const tasked = state.drones.filter((d) => d.operatorTask && !d.failed);
+      if (!tasked.length) {
+        return {
+          ids: [],
+          reply: "No aircraft are off route — every lane is already flying its planned sweep.",
+          warn: true
+        };
+      }
+      for (const d of tasked) resumeRoute(d.id);
+      logEvent("Mission AI · " + tag + "resume — " + tasked.length + " aircraft back on their lanes", "ok");
+      return { ids: [], reply: tasked.length + " aircraft are back on their lanes." };
+    }
+
+    if (!step.target) {
+      return { ids: [], reply: "That step needs a place to scan — name a hazard, sector or area.", warn: true };
+    }
+
+    const target = step.target;
+    const healthy = state.drones.filter((d) => !d.failed && d.trusted);
+    if (!healthy.length) {
+      return { ids: [], reply: "No healthy aircraft are available for that order.", warn: true };
+    }
+    // Prefer un-tasked aircraft nearest the target; the selected aircraft leads.
+    const selected = healthy.find((d) => d.id === state.selected) || null;
+    const pool = healthy.slice().sort((a, b) => {
+      const tasked = (a.operatorTask ? 1 : 0) - (b.operatorTask ? 1 : 0);
+      if (tasked) return tasked;
+      return Math.hypot(a.pos.x - target.x, a.pos.z - target.z) -
+        Math.hypot(b.pos.x - target.x, b.pos.z - target.z);
+    });
+    const picks = selected ? [selected].concat(pool.filter((d) => d !== selected)) : pool;
+    const count = Math.min(step.count, picks.length);
+    const feature = step.featureId ? state.features.find((f) => f.id === step.featureId) || null : null;
+    const span = step.wide ? 7.5 : 2.4;
+    const assigned = [];
+
+    for (let i = 0; i < count; i++) {
+      const ring = ORDER_OFFSETS[i];
+      const point = { x: target.x + ring[0] * span, z: target.z + ring[1] * span };
+      droneSystem.dispatchTo(picks[i], point, feature || featureAt(point));
+      recordInput("task", { id: picks[i].id, x: point.x, z: point.z });
+      assigned.push(picks[i].id);
+    }
+    state.selected = assigned[0];
+    logEvent("Mission AI · " + tag + step.summary + " → " + assigned.join(", "), "ok");
+    toast("Mission AI: " + assigned.length + " aircraft tasked to " + step.label + ".", "ok");
+    return {
+      ids: assigned,
+      reply: "Dispatched " + assigned.join(", ") + " to " + step.label +
+        "; they will hold and sweep the target."
+    };
+  }
+
+  // A chained order releases one step at a time: the next step starts when the
+  // aircraft from the previous one have finished their survey, or after a
+  // safety timeout. Fleet-wide steps have no aircraft to wait for.
+  function advanceOrder() {
+    const run = state.orderRun;
+    if (!run || state.replaying || state.seeking || state.applyingTape) return;
+    const waiting = run.awaiting
+      .map((id) => state.drones.find((d) => d.id === id))
+      .filter(Boolean);
+    const settled = waiting.every((d) =>
+      d.failed || !d.trusted || !d.operatorTask || d.operatorTask.done
+    );
+    if (!settled && state.time - run.since < ORDER_STEP_TIMEOUT) return;
+
+    run.index++;
+    if (run.index >= run.steps.length) {
+      state.orderRun = null;
+      logEvent("Mission AI · chain complete — " + run.steps.length + " steps", "ok");
+      setOrderReply("Chain complete · " + run.steps.length + "/" + run.steps.length + " steps. “" + run.raw + "”", "ok");
+      return;
+    }
+
+    const step = run.steps[run.index];
+    const result = executeOrderStep(step, run.index, run.steps.length);
+    run.awaiting = result.ids;
+    run.since = state.time;
+    setOrderReply("Step " + (run.index + 1) + "/" + run.steps.length + " · " + stepLabel(step) + ". " + result.reply, "ok");
+  }
+
+  function runOrder(text) {
+    const raw = String(text == null ? "" : text).trim();
+    if (!raw) {
+      setOrderReply("Type an order first — for example “scan the fire with two drones”.", "warn");
+      return null;
+    }
+    const order = DroneSystemApi.parseOrder(raw, { features: state.features, halfExtent: WORLD.halfExtent });
+    if (order.steps.some((step) => step.intent === "help")) {
+      setOrderReply(ORDER_HELP, "");
+      return order;
+    }
+    if (!order.ok) {
+      setOrderReply("Parsed “" + raw + "” → " + (order.note || "no usable target."), "warn");
+      return order;
+    }
+
+    // A new order replaces any chain still in progress.
+    state.orderRun = null;
+    auditEvent("MISSION-AI", "order", raw.slice(0, 90) + " → " + order.summary);
+    const steps = order.steps.length ? order.steps : [order];
+    const first = executeOrderStep(steps[0], 0, steps.length);
+
+    if (steps.length === 1) {
+      setOrderReply("Parsed “" + raw + "” → " + order.summary + ". " + first.reply, first.warn ? "warn" : "ok");
+      updateUI(true);
+      return order;
+    }
+
+    state.orderRun = { raw, steps, index: 0, awaiting: first.ids, since: state.time };
+    setOrderReply(
+      "Order “" + raw + "” → " + steps.length + " steps: " + steps.map(stepLabel).join(" → ") +
+      ". Step 1/" + steps.length + ": " + first.reply,
+      first.warn ? "warn" : "ok"
+    );
+    updateUI(true);
+    return order;
   }
 
   function drawFeatureGlyph(x, y, size, type, liveState, t, phase) {
@@ -7911,6 +8649,7 @@
     ctx.fillStyle = "rgba(85, 112, 132, 0.75)";
     ctx.font = "8px 'JetBrains Mono', monospace";
     ctx.textAlign = "left";
+    drawCoverageMap();
     ctx.fillText("RINGS = DISTANCE IN HOPS FROM ACTIVE COORDINATOR", 18, H - 20);
     ctx.textAlign = "right";
     ctx.fillText(
@@ -8341,6 +9080,28 @@
 
   function bindUI() {
     if (el.simPause) el.simPause.addEventListener("click", togglePause);
+    if (el.runScrub) {
+      const previewTime = () => {
+        if (el.runScrubTime) {
+          el.runScrubTime.textContent = fmtClock(Number(el.runScrub.value) * droneSystem.config.simStep);
+        }
+      };
+      el.runScrub.addEventListener("input", () => {
+        state.scrubbing = true;
+        previewTime();
+        clearTimeout(state.scrubTimer);
+        state.scrubTimer = setTimeout(() => {
+          if (!state.scrubbing) return;
+          seekToStep(Number(el.runScrub.value), { silent: true });
+        }, 180);
+      });
+      el.runScrub.addEventListener("change", () => {
+        state.scrubbing = false;
+        clearTimeout(state.scrubTimer);
+        seekToStep(Number(el.runScrub.value));
+        updateScrubber();
+      });
+    }
     if (el.simReset) el.simReset.addEventListener("click", () => resetSim());
     if (el.runSeed) el.runSeed.addEventListener("click", rerollSeed);
     if (el.runClear) el.runClear.addEventListener("click", clearScenario);
@@ -8351,6 +9112,21 @@
     if (el.simStep) el.simStep.addEventListener("click", stepSimulation);
     if (el.simFocus) el.simFocus.addEventListener("click", toggleFocus);
     if (el.runDrill) el.runDrill.addEventListener("click", runDrill);
+    if (el.aiOrderForm) {
+      el.aiOrderForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        runOrder(el.aiOrderInput ? el.aiOrderInput.value : "");
+      });
+    }
+    if (el.aiOrderChips) {
+      el.aiOrderChips.addEventListener("click", (e) => {
+        const chip = e.target.closest("[data-order]");
+        if (!chip) return;
+        const order = chip.getAttribute("data-order") || "";
+        if (el.aiOrderInput) el.aiOrderInput.value = order;
+        runOrder(order);
+      });
+    }
     if (el.inspector) {
       el.inspector.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-inspect]");
@@ -8504,6 +9280,14 @@
   let lastFrame = performance.now();
 
   function frame(now) {
+    // A shared link opens at its moment, paused, once the stage starts running.
+    if (state.startAt > 0) {
+      const target = Math.round(state.startAt / droneSystem.config.simStep);
+      state.startAt = 0;
+      seekToStep(target, { silent: true, force: true });
+      logEvent("Shared moment opened · " + fmtClock(state.time) + " — paused here", "ok");
+      toast("Opened the shared run at " + fmtClock(state.time) + " — paused.", "ok");
+    }
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
     if (document.hidden) {

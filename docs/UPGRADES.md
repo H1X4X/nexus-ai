@@ -4,6 +4,130 @@ This document records the v2 upgrade applied to the original single-page prototy
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
 
+## v6.18.0 – one order, several steps
+
+One order used to mean one intent, so "scan the fire then resume routes" took
+two trips to the console. This release lets a single order carry a sequence and
+releases it to the fleet step by step.
+
+- **Chained parsing** – `parseOrder()` splits on `then`, `and then`,
+  `after that` and `followed by`, parses every segment with the same rules and
+  returns `steps` in run order. Top-level fields still mirror the first step, so
+  a single-intent order reads exactly as before. A step that cannot be parsed
+  names itself ("Step 2 — …") in the note.
+- **Sequenced dispatch** – the console dispatches step 1 immediately and holds
+  the rest. A step's aircraft report completion when their survey rotation or
+  scan hold finishes (`operatorTask.done`), and only then does the next step
+  run: recall and resume act on the fleet, and later scans prefer the aircraft
+  that are free again. A 75-second safety timeout keeps one stuck aircraft from
+  stalling the order.
+- **Visible progress** – the reply line shows the plan and every step
+  (`Order "…" → 2 steps: Fire 1 → resume. Step 1/2: Dispatched …`), the event
+  log records each step, and the chain closes with `Chain complete`.
+- **Replay-safe** – each step's dispatch is recorded as a `task` input at the
+  step it happened, so a rewind or a shared moment replays the chain exactly.
+- **Headless coverage** – `tests/chain.test.mjs` runs both example orders on the
+  production step loop and asserts that step 2 waits for step 1.
+
+## v6.17.0 – tell the fleet what to scan
+
+The fleet could be tasked by clicking a point on the ground, which meant the
+operator had to find the target first. This release adds a Mission AI console:
+type an order in plain language and the page parses it into drone tasks.
+
+- **Mission AI console** – a single input above the command center with one-
+  click suggestions for the current map's features. It dispatches through the
+  same `dispatchTo` mission API as the click-to-task flow, so task queues,
+  obstacle avoidance, sensor survey holds and local safety all behave the same.
+- **Rule-based intent parser** – `parseOrder()` in `assets/drone-system.js`
+  recognises `scan`/`inspect` orders for a named feature (`scan the fire`,
+  `inspect survivor 2`), a compass sector (`scan the north-east`), the whole
+  arena (`scan the whole area`) or the map centre, plus `recall`, `resume` and
+  `help`. It handles plain numbers and number words (`with two drones`), spreads
+  multi-aircraft orders around the target, prefers un-tasked aircraft nearest the
+  target, and never touches the network: no model, no API key, no data leaves
+  the page.
+- **Reproducible orders** – every dispatched aircraft is recorded on the run
+  tape as a `task` input at the step the order was issued, so a rewound run or a
+  shared moment replays the order exactly like a click does.
+- **Operator visibility** – the console echoes what it parsed (`Parsed “…” →
+  Scan · Fire 2 · 2 aircraft. Dispatched D04, D07…`), and the order is written to
+  the event log and the signed audit trail as `MISSION-AI`.
+- **Headless coverage** – `tests/orders.test.mjs` asserts feature, sector,
+  count, recall/resume/help and unknown-order parsing, and that a parsed order
+  actually marks the chosen aircraft as tasked.
+
+## v6.16.0 – coverage gaps you can see
+
+A gap was a number in the outcomes panel. This release turns the sweep into
+geography: the ground each aircraft has looked at stays lit while it is fresh,
+fades to amber as it ages, and disappears once the observation TTL has passed.
+
+- **Swept-coverage grid** – a 48×48 grid over the arena. Every 0.25 simulated
+  seconds each healthy aircraft stamps the cells inside its 8.6 m sensor range
+  and 110° forward cone, so the layer follows the actual lanes and turns with
+  each aircraft rather than drawing a disc under it. Stamping runs inside the
+  fixed step, so a rewind or a shared moment replays the same sweep.
+- **Decay to the shared map's own clock** – a cell keeps its last-swept time and
+  is coloured cyan while fresh, blends to amber after ~7 s, and vanishes at the
+  30 s observation TTL, the same rule the hazard pins use. A lane that stops
+  being flown leaves a visible cold wedge behind the fleet instead of a count.
+- **3D terrain** – the grid is painted into a 48×48 canvas and mapped onto a
+  terrain-following plane built from the live height field, drawn just above the
+  surface with transparency and no depth write, under the links and aircraft.
+- **2D topology** – the abstract hop layout has no geography, so the topology
+  view gains a compact top-down coverage inset with both outposts marked; in the
+  2D command fallback the layer rides the existing ground projection.
+- **Layer control** – **Sensor coverage** is now on by default in the layer
+  list, and turning it off removes both the field and the inset. Reset and map
+  changes clear the grid.
+
+## v6.15.0 – run the scenarios against a pass mark
+
+A scenario run looked like a success whenever the page still drew something.
+This release gives each guided scenario explicit criteria, shows the verdict
+next to the outcomes, and asserts the same criteria in a headless suite.
+
+- **`SCENARIO_CHECKS`** – three named criteria per scenario, reading the same
+  state the panels read: *Cut the mesh* (partition visible, fleet airborne, no
+  split-brain promotion), *Fail the Main AI* (Backup took authority, new term and
+  epoch, no aircraft lost), *Lose a drone* (D07 down and landed, the other eleven
+  flying, the shared map still has fresh cover), *Comms blackout* (only the
+  injected aircraft lost, interference and partition visible, records buffering).
+- **A checkpoint, then a frozen verdict** – criteria are evaluated at T+00:45 and
+  captured once, so restoring the network afterwards cannot rewrite a run that
+  already passed or failed. The panel reads `checks at T+00:45` until then and
+  `3/3 passed` after, with one ✓/✗ line per criterion.
+- **`tests/scenarios.test.mjs`** – boots the app in the existing VM sandbox,
+  applies the production scenario faults from one seed, steps 46 simulated
+  seconds at the fixed step and asserts every criterion for all four scenarios.
+  A dynamics or routing change that turns a scenario into a failure now fails
+  `npm test` instead of quietly degrading the demo.
+
+## v6.14.0 – rewind a run, share a moment
+
+A run is deterministic, but the only moment it could reproduce was T+00:00.
+This release records the operator's inputs against the fixed step and replays
+them, so a run can be rewound and a link can open at an exact instant.
+
+- **The run tape** – every fault, task, resume and restore is recorded as
+  `{step, kind, arg}` at the step boundary where it happened, with the drone or
+  link it resolved to (a random fault pick is stable on replay). Nothing else is
+  stored: seed, map, situation and scenario are already in the URL.
+- **`seekToStep()` re-runs the run** – from T+00:00 it replays the scenario and
+  re-applies each tape entry at its step. Replaying the same fixed steps keeps a
+  rewind bit-identical to the live run, and avoids snapshotting state that has to
+  stay in sync with the drone system. UI refreshes are suspended during the
+  replay and the result is drawn once; seeks are capped at 15 simulated minutes.
+- **Timeline scrubber** – the run bar gains a slider over the recorded run with
+  its own clock. Dragging previews the time, pauses at a debounced interval and
+  commits on release, so a run can be rewound without resetting it. A new input
+  after a rewind drops the old future, the same way a timeline editor forks.
+- **`&t=` and `&ops=` deep links** – `Copy link` now carries the moment
+  (`t=47.5`) and the operator inputs that led to it (`ops=...`), so the link
+  reopens the same instant instead of just the same starting conditions. A link
+  opens paused at its moment, and the URL keeps updating as the run is scrubbed.
+
 ## v6.13.2 – the pan follows the cursor
 
 Right-drag moved the map, but not by what the drag asked for: a 126 px drag

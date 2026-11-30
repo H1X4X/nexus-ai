@@ -14,6 +14,7 @@ The site combines the full proposal with a working browser-based simulation: a 7
 - **Reproducible runs** — seeded scenarios with shareable links, JSON/CSV export and a captioned PNG snapshot of the current view.
 - **Shared environmental map** — 8 doubled battlefield maps with terrain, water, forests, warehouse and apartment buildings, roads, 4 situations, and live/stale/lost feature freshness.
 - **Mission-driven fleet** — waypoint routes, heading- and line-of-sight-aware sensing, obstacle avoidance, wind drift, takeoff/cruise/survey/RTL/landing modes and battery-aware decisions.
+- **Mission AI orders** — type an order such as “scan the fire with two drones”, “inspect survivor 1”, “scan the north-east sector”, “recall the fleet” or “resume routes”. A rule-based parser in the drone module turns it into real drone tasks, locally, with no API key and no network request. Chain steps with “then” (“scan the fire then resume routes”).
 - **Reusable drone system** — [`assets/drone-system.js`](assets/drone-system.js) is the complete dependency-free drone codebase: task queues, mission planning, navigation, autonomy state machine, sensing, observation routing, faults and fleet summaries. The live command center delegates to this module.
 - **14 simulated nodes** — 12 drones plus two fixed operator outposts, MAIN at the map start and BACKUP at the far end.
 - **Distributed architecture state** — live heartbeats, lease, term/epoch, quorum, split-brain guard, channel load, safety posture, identity/trust and signed audit events.
@@ -81,6 +82,8 @@ The full API is documented in [`docs/DRONE_SYSTEM.md`](docs/DRONE_SYSTEM.md). Te
 - **Drag up** — lift the camera to top-down; drag sideways for a full **360° orbit** at a stable height, scroll to zoom, right-drag (or Shift-drag) to pan the map in the direction of the cursor. The camera never drops to the flat horizon where the terrain vanishes. Camera preset buttons stay visible on small screens, so **Top-down** is one tap and **Orbit** (`4`) auto-rotates a full turn in about 14 seconds (grab the canvas to take over). A compass HUD (top-left) shows live heading, pitch and distance.
 
 Use the fault buttons to sever links, create interference or a storm partition, fail a drone, or take down the Main or Backup AI. Use **Restore everything** to watch the mesh and buffered records reconcile.
+
+**Sensor coverage** is on by default: the ground each aircraft has swept stays cyan while fresh, fades to amber as it ages and disappears at the observation TTL, so a lane nobody is flying leaves a visible cold wedge instead of a number in the outcomes panel. The topology view carries the same sweep as a geographic inset.
 
 Four guided scenarios are available above the run bar: **Cut the mesh**, **Fail the Main AI**, **Lose a drone** and **Comms blackout**. The last one stacks interference, a storm partition, a severed link and a lost drone so the telemetry history chart shows a pronounced connectivity dip and buffered-record climb.
 

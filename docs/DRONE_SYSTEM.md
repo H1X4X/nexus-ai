@@ -25,6 +25,7 @@ The module exposes:
 - `RELAY_PHASES`
 - `DEFAULT_CONFIG`, `DEFAULT_WORLD`, `DEFAULT_POSTS`
 - `clamp`, `lerp`, `angleBetween`
+- `parseOrder(text, options)` — deterministic plain-language order parser
 - `DroneSystem`
 - `createDroneSystem(options)`
 
@@ -120,6 +121,26 @@ system.clearTasks(d);
 ```
 
 Every waypoint has a matching task in `d.taskQueue`, so mission state is explicit and exportable.
+
+## Plain-language orders
+
+`parseOrder(text, { features, halfExtent })` is the Mission AI's rule-based
+intent parser. It never calls the network and never uses randomness, so an
+order parses identically in the browser and in the tests. It returns
+`{ ok, intent, count, target, wide, featureId, label, summary, note, steps, chain }`
+for the console to dispatch. Understood orders are `scan`/`inspect` (a feature
+label, a compass sector or the whole arena), `recall`, `resume` and `help`.
+`then`, `and then`, `after that` and `followed by` chain steps: `steps` holds
+each parsed step in run order, `chain` is true when there is more than one, and
+the top-level fields mirror the first step. A dispatched aircraft signals the
+end of its task with `operatorTask.done` (set by `completeTask`), which is how
+the console knows when to release the next step.
+
+```js
+const order = DS.parseOrder("scan the fire with two drones", { features });
+// { intent: "scan", count: 2, target: { x, z }, featureId: "F1", ok: true, … }
+system.dispatchTo(drones[0], order.target, features[0]);
+```
 
 ## Autonomy state machine
 

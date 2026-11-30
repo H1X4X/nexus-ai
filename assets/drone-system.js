@@ -110,6 +110,192 @@
     return state || {};
   }
 
+  /* ---------------- Mission AI: plain-language orders ----------------
+     A small, deterministic intent parser for the command console. It is
+     deliberately rule-based: no network, no model files and no randomness, so
+     the same order parses the same way in the browser and in the tests. It
+     turns text such as "scan the fire with two drones" into an intent, a
+     target and an aircraft count; the caller owns dispatch and logging. */
+
+  const ORDER_WORD_NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+  const ORDER_NUMBER_WORDS = Object.keys(ORDER_WORD_NUMBERS).join("|");
+  const ORDER_MAX_AIRCRAFT = 8;
+
+  // Compass sectors in world axes: north is -Z, east is +X. Longer phrases are
+  // tested first so "north-east" does not fall back to plain north.
+  const ORDER_COMPASS = [
+    { id: "north east", label: "north-east sector", x: 1, z: -1 },
+    { id: "north west", label: "north-west sector", x: -1, z: -1 },
+    { id: "south east", label: "south-east sector", x: 1, z: 1 },
+    { id: "south west", label: "south-west sector", x: -1, z: 1 },
+    { id: "north", label: "north sector", x: 0, z: -1 },
+    { id: "south", label: "south sector", x: 0, z: 1 },
+    { id: "east", label: "east sector", x: 1, z: 0 },
+    { id: "west", label: "west sector", x: -1, z: 0 }
+  ];
+
+  // Verbs that mean "go look at this", used when an order names a place but
+  // no explicit action.
+  const ORDER_SCAN_WORDS = /\b(scan|inspect|survey|check|search|sweep|look at|recon)\b/;
+
+  // A feature is matched by its full label, its id, a word from its label, or
+  // its type. A label number ("fire 2") then picks between same-type features.
+  function matchOrderFeature(tokens, text, features) {
+    let best = null;
+    let bestScore = 0;
+    for (const f of ensureArray(features)) {
+      const label = String(f.label || "").toLowerCase();
+      const words = label.split(/\s+/);
+      const number = (label.match(/\d+/) || [])[0];
+      let score = 0;
+      if (label && (" " + text + " ").indexOf(" " + label + " ") >= 0) score = 4;
+      else if (f.id && tokens.indexOf(String(f.id).toLowerCase()) >= 0) score = 3;
+      else if (words.some((w) => w.length > 2 && tokens.indexOf(w) >= 0)) score = 2;
+      else if (f.type && tokens.indexOf(String(f.type).toLowerCase()) >= 0) score = 1;
+      if (score && number && tokens.indexOf(number) >= 0) score += 2;
+      if (score > bestScore) {
+        bestScore = score;
+        best = f;
+      }
+    }
+    return best;
+  }
+
+  // Splits "scan the fire then resume routes" into single-intent segments.
+  // A trailing "and" left over from "and then" is dropped.
+  function splitOrderSteps(normalized) {
+    return normalized
+      .split(/\s*(?:,|;)?\s*(?:and\s+)?(?:then|after that|followed by)\s+/)
+      .map((step) => step.replace(/\s+and$/, "").trim())
+      .filter(Boolean);
+  }
+
+  // Parses one already-normalized segment. `ok` means the step can be
+  // executed; a false `ok` still carries a note the console can show, so the
+  // caller never has to invent the failure text. `count` is 0 for steps that
+  // act on the whole fleet.
+  function parseOrderStep(text, features, halfExtent) {
+    const step = {
+      ok: false,
+      intent: "unknown",
+      count: 0,
+      target: null,
+      wide: false,
+      featureId: null,
+      label: "",
+      summary: "",
+      note: ""
+    };
+
+    const has = (pattern) => pattern.test(text);
+    const tokens = text.split(" ");
+
+    let intent = null;
+    if (has(/\b(help|commands?|what can you do|examples?)\b/)) intent = "help";
+    else if (has(/\b(recall|rtl|come home|return home|return to base)\b/)) intent = "recall";
+    else if (has(/\b(resume|return to (?:its|their) route|cancel (?:the )?task|abort(?: the)? task)\b/)) intent = "resume";
+
+    const counted = text.match(
+      new RegExp("\\b(\\d{1,2}|" + ORDER_NUMBER_WORDS + ")\\s+(?:of\\s+)?(?:the\\s+)?(?:drones?|aircraft|units?|uavs?)\\b")
+    );
+    const countToken = counted && counted[1];
+    const requested = countToken ? ORDER_WORD_NUMBERS[countToken] || Number(countToken) : 0;
+
+    const feature = matchOrderFeature(tokens, text, features);
+    const compass = ORDER_COMPASS.find((dir) => text.indexOf(dir.id) >= 0) || null;
+    const wide = has(/\b(?:whole|entire|full)\s+(?:area|sector|map|arena|field|ground)\b/) ||
+      has(/\b(everything|all of it|wide area)\b/);
+    const spread = halfExtent * 0.58;
+
+    if (feature) {
+      step.featureId = feature.id || null;
+      step.label = feature.label || feature.id || "feature";
+      step.target = { x: Number(feature.x) || 0, z: Number(feature.z) || 0 };
+    } else if (compass) {
+      step.label = compass.label;
+      step.target = { x: compass.x * spread, z: compass.z * spread };
+    } else if (wide) {
+      step.label = "whole sector";
+      step.target = { x: 0, z: 0 };
+      step.wide = true;
+    }
+
+    // A named place implies a scan even when the order has no verb.
+    if (!intent) intent = step.target || has(ORDER_SCAN_WORDS) ? "scan" : "unknown";
+    step.intent = intent;
+
+    if (intent === "help" || intent === "recall" || intent === "resume") {
+      step.ok = true;
+      if (intent === "recall") step.summary = "Recall · whole fleet";
+      else if (intent === "resume") step.summary = "Resume routes · tasked aircraft";
+      return step;
+    }
+    if (intent !== "scan") {
+      step.note = "No order recognised. Name a hazard, a compass sector, or ask for help.";
+      return step;
+    }
+
+    if (!step.target) {
+      step.label = "centre sector";
+      step.target = { x: 0, z: 0 };
+    }
+    step.count = clamp(Math.round(requested || (step.wide ? 4 : feature ? 2 : 3)), 1, ORDER_MAX_AIRCRAFT);
+    step.ok = true;
+    step.summary = "Scan · " + step.label + " · " + step.count + " aircraft";
+    return step;
+  }
+
+  // A plain plan object. "then" chains steps: `steps` holds each one in the
+  // order it should run, and the top-level fields mirror the first step so a
+  // single-intent order reads exactly as it always did.
+  function parseOrder(text, options = {}) {
+    const raw = String(text == null ? "" : text).trim();
+    const features = ensureArray(options.features);
+    const halfExtent = Math.max(6, Number(options.halfExtent) || DEFAULT_WORLD.halfExtent);
+    const normalized = raw
+      .toLowerCase()
+      .replace(/[-_/]+/g, " ")
+      .replace(/[^a-z0-9 ]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    const order = {
+      ok: false,
+      intent: "unknown",
+      count: 0,
+      target: null,
+      wide: false,
+      featureId: null,
+      label: "",
+      summary: "",
+      note: "",
+      steps: [],
+      chain: false
+    };
+    if (!normalized) {
+      order.note = "Type an order before sending it.";
+      return order;
+    }
+
+    const steps = splitOrderSteps(normalized).map((step) => parseOrderStep(step, features, halfExtent));
+    Object.assign(order, steps[0]);
+    order.steps = steps;
+    order.chain = steps.length > 1;
+
+    const failed = steps.findIndex((step) => !step.ok);
+    if (failed >= 0) {
+      order.ok = false;
+      order.intent = "unknown";
+      order.note = (order.chain ? "Step " + (failed + 1) + " — " : "") + steps[failed].note;
+      return order;
+    }
+    if (order.chain) {
+      order.summary = "Chain · " + steps.length + " steps · " +
+        steps.map((step) => (step.intent === "scan" ? step.label : step.intent)).join(" → ");
+    }
+    return order;
+  }
+
   class DroneSystem {
     constructor(options = {}) {
       this.version = VERSION;
@@ -317,6 +503,13 @@
         d.autonomyMode === "landing" || d.autonomyMode === "failed";
       this.setAutonomyMode(d, grounded ? "takeoff" : "route");
       return { mission, waypoint, grounded, operatorTask: d.operatorTask };
+    }
+
+    // A dispatched task reports completion once: the survey rotation or the
+    // hold at a scan point has finished. The console reads this flag to chain
+    // a multi-step order, so it is never set for planned route legs.
+    completeTask(d) {
+      if (d && d.operatorTask) d.operatorTask.done = true;
     }
 
     // Hand the aircraft back to its planned lane after a task.
@@ -944,6 +1137,7 @@
           if (d.autonomyMode === "survey") {
             d.heading += dt * 0.42;
             if (d.modeTime >= this.config.surveySeconds) {
+              this.completeTask(d);
               d.wpIndex = (d.wpIndex + 1) % Math.max(1, d.waypoints.length);
               d.waypointTime = 0;
               this.setAutonomyMode(d, "route");
@@ -957,6 +1151,7 @@
               d.waypointTime += dt;
               d.heading += dt * 0.12;
               if (d.waypointTime >= wp.hold) {
+                this.completeTask(d);
                 d.wpIndex = (d.wpIndex + 1) % d.waypoints.length;
                 d.waypointTime = 0;
               }
@@ -1183,6 +1378,7 @@
     clamp,
     lerp,
     angleBetween,
+    parseOrder,
     DroneSystem,
     createDroneSystem
   };

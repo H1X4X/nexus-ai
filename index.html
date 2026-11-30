@@ -192,7 +192,7 @@
       <a href="#roadmap">Roadmap</a>
     </nav>
     <div class="header-actions">
-      <span class="version-pill">v6.13.2 · interactive</span>
+      <span class="version-pill">v6.18.0 · interactive</span>
       <a class="btn btn-primary btn-sm header-cta" href="#simulator"><svg class="icon"><use href="#i-play" /></svg>Launch simulator</a>
       <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open menu">
         <svg class="icon icon-open"><use href="#i-menu" /></svg>
@@ -220,7 +220,7 @@
     <div class="hero-gridlines" aria-hidden="true"></div>
     <div class="container hero-grid">
       <div class="hero-copy">
-        <p class="hero-eyebrow"><span class="live-dot" aria-hidden="true"></span>Concept document · v6.13.2 · interactive edition</p>
+        <p class="hero-eyebrow"><span class="live-dot" aria-hidden="true"></span>Concept document · v6.18.0 · interactive edition</p>
         <h1 id="hero-title">NEXUS <span class="grad-text">AI</span></h1>
         <p class="hero-sub">Distributed Intelligent<br />Drone Network</p>
         <p class="hero-lead">A scalable fleet of AI drones that think locally, share what they learn, and keep working when links fail. Explore the full engineering proposal — then break the network yourself in the live command center.</p>
@@ -526,6 +526,11 @@
             <span class="run-scenario" id="run-scenario">Free run</span>
             <button class="run-clear" id="run-clear" type="button" title="Clear the scenario and return to a free run" aria-label="Clear the scenario and return to a free run" hidden>×</button>
           </span>
+          <span class="run-item run-scrub-item">
+            <label class="run-label" for="run-scrub">Timeline</label>
+            <input class="run-scrub" id="run-scrub" type="range" min="0" max="0" step="1" value="0" aria-label="Scrub the recorded run" title="Drag to rewind the run · Copy link shares this moment" disabled>
+            <span class="mono run-scrub-time" id="run-scrub-time">T+00:00</span>
+          </span>
           <span class="run-item">
             <span class="run-label">Clock</span>
             <span class="mono run-clock" id="run-clock">T+00:00</span>
@@ -545,6 +550,23 @@
             <svg class="icon"><use href="#i-camera" /></svg><span>PNG</span>
           </button>
           <span class="run-note">Same seed + scenario = same run</span>
+        </div>
+      </div>
+
+      <div class="ai-console reveal" id="ai-console">
+        <form class="ai-order-form" id="ai-order-form" autocomplete="off">
+          <span class="ai-console-title">
+            <svg class="icon"><use href="#i-brain" /></svg>
+            <strong>MISSION AI</strong>
+            <span class="ai-console-tag">local parser · offline</span>
+          </span>
+          <label class="sr-only" for="ai-order">Order the fleet in plain language</label>
+          <input class="ai-order-input" id="ai-order" type="text" maxlength="120" placeholder="Give an order — e.g. “scan the fire with two drones”" />
+          <button class="btn btn-sm ai-order-send" id="ai-order-send" type="submit">Issue order</button>
+        </form>
+        <div class="ai-console-foot">
+          <div class="ai-order-chips" id="ai-order-chips" aria-label="Suggested orders"></div>
+          <p class="ai-order-reply" id="ai-order-reply" role="status" aria-live="polite">Type an order — the parser runs in this page, turns it into drone tasks and records them on the run tape.</p>
         </div>
       </div>
 
@@ -702,7 +724,7 @@
               <span class="layer-bar-label">MAP LAYERS</span>
               <label class="layer-toggle"><input type="checkbox" data-layer="links" checked /><span></span>Mesh links</label>
               <label class="layer-toggle"><input type="checkbox" data-layer="packets" checked /><span></span>Data packets</label>
-              <label class="layer-toggle"><input type="checkbox" data-layer="coverage" /><span></span>Sensor coverage</label>
+              <label class="layer-toggle"><input type="checkbox" data-layer="coverage" checked /><span></span>Sensor coverage</label>
               <label class="layer-toggle"><input type="checkbox" data-layer="observations" checked /><span></span>Observations</label>
               <label class="layer-toggle"><input type="checkbox" data-layer="features" checked /><span></span>Map features</label>
               <label class="layer-toggle"><input type="checkbox" data-layer="labels" checked /><span></span>Labels</label>
@@ -727,6 +749,14 @@
                 <div><dt>RTL events</dt><dd id="outcome-rtl">—</dd></div>
               </dl>
               <p class="outcomes-note" id="outcome-note">An observation ages out of live coverage once it passes the TTL.</p>
+              <div class="scenario-check" id="scenario-check" hidden>
+                <div class="scenario-check-head">
+                  <span class="run-label">Scenario check</span>
+                  <span class="mono subtle" id="scenario-check-score" aria-live="polite">—</span>
+                </div>
+                <ul class="scenario-check-list" id="scenario-check-list"></ul>
+                <p class="scenario-check-note" id="scenario-check-note"></p>
+              </div>
             </section>
             <section class="ops-panel telemetry-panel">
               <div class="ops-panel-head">
@@ -1183,7 +1213,7 @@
         <span class="brand-copy"><strong>NEXUS AI</strong><small>Distributed drone network</small></span>
       </a>
       <p>A distributed intelligent drone network for civilian monitoring, search and rescue, and disaster response. Designed to keep working when individual devices or links do not.</p>
-      <span class="footer-version">Concept document · v6.13.2 · interactive edition</span>
+      <span class="footer-version">Concept document · v6.18.0 · interactive edition</span>
     </div>
     <div class="footer-col">
       <h3>Proposal</h3>
