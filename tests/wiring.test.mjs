@@ -65,6 +65,11 @@ test("AI assistant console is wired to the live fleet", () => {
   for (const provider of ["local", "openai", "openrouter", "groq", "gemini", "ollama", "custom"]) {
     assert.match(html, new RegExp(`<option value="${provider}">`), `missing ${provider} provider`);
   }
+  for (const id of ["ops-panel-switch", "ops-left", "ops-stage", "ops-right"]) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  assert.match(css, /\.ops-panel-switch/);
+  assert.match(css, /body\.focus-mode \.ops-shell/);
   assert.match(js, /function runAssistantTurn/);
   assert.match(js, /function sendAssistantMessage/);
   assert.match(js, /function dispatchParsedOrder/);

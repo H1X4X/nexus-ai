@@ -193,7 +193,7 @@
     </nav>
     <div class="header-actions">
       <span class="version-pill">v6.20.0 · interactive</span>
-      <a class="btn btn-primary btn-sm header-cta" href="#simulator"><svg class="icon"><use href="#i-play" /></svg>Launch simulator</a>
+      <a class="btn btn-primary btn-sm header-cta" href="#ops"><svg class="icon"><use href="#i-play" /></svg>Launch simulator</a>
       <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open menu">
         <svg class="icon icon-open"><use href="#i-menu" /></svg>
         <svg class="icon icon-close"><use href="#i-close" /></svg>
@@ -209,7 +209,7 @@
     <a href="#map">Shared map</a>
     <a href="#security">Security</a>
     <a href="#roadmap">Roadmap</a>
-    <a class="btn btn-primary btn-sm" href="#simulator">Launch simulator</a>
+    <a class="btn btn-primary btn-sm" href="#ops">Launch simulator</a>
   </nav>
 </header>
 
@@ -225,7 +225,7 @@
         <p class="hero-sub">Distributed Intelligent<br />Drone Network</p>
         <p class="hero-lead">A scalable fleet of AI drones that think locally, share what they learn, and keep working when links fail. Explore the full engineering proposal — then break the network yourself in the live command center.</p>
         <div class="hero-actions">
-          <a class="btn btn-primary btn-lg" href="#simulator"><svg class="icon"><use href="#i-zap" /></svg>Launch live simulation</a>
+          <a class="btn btn-primary btn-lg" href="#ops"><svg class="icon"><use href="#i-zap" /></svg>Launch live simulation</a>
           <a class="btn btn-ghost btn-lg" href="#summary">Read the proposal<svg class="icon"><use href="#i-arrow-right" /></svg></a>
         </div>
         <div class="hero-stats" aria-label="Project summary">
@@ -553,49 +553,6 @@
         </div>
       </div>
 
-      <div class="ai-console reveal" id="ai-console">
-        <div class="ai-console-head">
-          <span class="ai-console-title">
-            <svg class="icon"><use href="#i-brain" /></svg>
-            <strong>AI ASSISTANT</strong>
-            <span class="ai-console-tag" id="ai-console-tag">local assistant · offline</span>
-          </span>
-          <button class="btn btn-sm ai-chat-new" id="ai-chat-new" type="button">New chat</button>
-        </div>
-        <div class="ai-chat" id="ai-chat" role="log" aria-live="polite" aria-label="Assistant conversation"></div>
-        <form class="ai-order-form" id="ai-order-form" autocomplete="off">
-          <label class="sr-only" for="ai-order">Talk to the AI assistant</label>
-          <input class="ai-order-input" id="ai-order" type="text" maxlength="240" placeholder="Talk to the assistant — e.g. “find the survivors and send two drones”" />
-          <button class="btn btn-sm ai-order-send" id="ai-order-send" type="submit">Send</button>
-        </form>
-        <div class="ai-console-foot">
-          <div class="ai-order-chips" id="ai-order-chips" aria-label="Suggested orders"></div>
-          <p class="ai-order-reply" id="ai-order-reply" role="status" aria-live="polite">Local assistant ready. Connect a model below for free-form chat.</p>
-          <details class="ai-settings" id="ai-settings">
-            <summary>Assistant settings — connect a real model</summary>
-            <div class="ai-settings-row">
-              <select class="ai-settings-input ai-settings-provider" id="ai-provider" aria-label="AI provider">
-                <option value="local">Local assistant (offline)</option>
-                <option value="openai">OpenAI</option>
-                <option value="openrouter">OpenRouter</option>
-                <option value="groq">Groq</option>
-                <option value="gemini">Google Gemini</option>
-                <option value="ollama">Local Ollama</option>
-                <option value="custom">Custom endpoint</option>
-              </select>
-              <input class="ai-settings-input" id="ai-key" type="password" placeholder="API key" autocomplete="off" />
-              <input class="ai-settings-input" id="ai-model" type="text" placeholder="model" />
-              <input class="ai-settings-input ai-settings-endpoint" id="ai-endpoint" type="text" placeholder="endpoint URL" />
-              <button class="btn btn-sm" id="ai-save" type="button">Save</button>
-              <button class="btn btn-sm" id="ai-test" type="button">Test</button>
-              <button class="btn btn-sm" id="ai-clear" type="button">Disconnect</button>
-            </div>
-            <p class="ai-settings-status" id="ai-settings-status">Local assistant · no API key and no network request.</p>
-            <p class="ai-settings-hint">The key stays in this browser. OpenAI, OpenRouter, Groq, Gemini and Ollama all use an OpenAI-compatible chat endpoint. For Ollama run <code>ollama serve</code> and allow this page with <code>OLLAMA_ORIGINS=*</code>.</p>
-          </details>
-        </div>
-      </div>
-
       <div class="ops-shell reveal" id="ops">
         <div class="ops-topbar">
           <div class="ops-title">
@@ -628,8 +585,56 @@
           </div>
         </div>
 
-        <div class="ops-grid">
-          <aside class="ops-left" aria-label="Fleet and fault controls">
+        <div class="ops-panel-switch" id="ops-panel-switch" role="tablist" aria-label="Console panel">
+          <button type="button" class="is-active" data-ops-panel="stage" role="tab" aria-selected="true" aria-controls="ops-stage">Map</button>
+          <button type="button" data-ops-panel="left" role="tab" aria-selected="false" aria-controls="ops-left">Commands</button>
+          <button type="button" data-ops-panel="right" role="tab" aria-selected="false" aria-controls="ops-right">Data</button>
+        </div>
+
+        <div class="ops-grid" data-panel="stage">
+          <aside class="ops-left" id="ops-left" aria-label="AI assistant, fleet and fault controls">
+            <section class="ai-console" id="ai-console" aria-label="AI assistant">
+              <div class="ai-console-head">
+                <span class="ai-console-title">
+                  <svg class="icon"><use href="#i-brain" /></svg>
+                  <strong>AI ASSISTANT</strong>
+                  <span class="ai-console-tag" id="ai-console-tag">local assistant · offline</span>
+                </span>
+                <button class="btn btn-sm ai-chat-new" id="ai-chat-new" type="button">New chat</button>
+              </div>
+              <div class="ai-chat" id="ai-chat" role="log" aria-live="polite" aria-label="Assistant conversation"></div>
+              <form class="ai-order-form" id="ai-order-form" autocomplete="off">
+                <label class="sr-only" for="ai-order">Talk to the AI assistant</label>
+                <input class="ai-order-input" id="ai-order" type="text" maxlength="240" placeholder="Talk to the assistant — e.g. “find the survivors and send two drones”" />
+                <button class="btn btn-sm ai-order-send" id="ai-order-send" type="submit">Send</button>
+              </form>
+              <div class="ai-console-foot">
+                <div class="ai-order-chips" id="ai-order-chips" aria-label="Suggested orders"></div>
+                <p class="ai-order-reply" id="ai-order-reply" role="status" aria-live="polite">Local assistant ready. Connect a model below for free-form chat.</p>
+                <details class="ai-settings" id="ai-settings">
+                  <summary>Assistant settings — connect a real model</summary>
+                  <div class="ai-settings-row">
+                    <select class="ai-settings-input ai-settings-provider" id="ai-provider" aria-label="AI provider">
+                      <option value="local">Local assistant (offline)</option>
+                      <option value="openai">OpenAI</option>
+                      <option value="openrouter">OpenRouter</option>
+                      <option value="groq">Groq</option>
+                      <option value="gemini">Google Gemini</option>
+                      <option value="ollama">Local Ollama</option>
+                      <option value="custom">Custom endpoint</option>
+                    </select>
+                    <input class="ai-settings-input" id="ai-key" type="password" placeholder="API key" autocomplete="off" />
+                    <input class="ai-settings-input" id="ai-model" type="text" placeholder="model" />
+                    <input class="ai-settings-input ai-settings-endpoint" id="ai-endpoint" type="text" placeholder="endpoint URL" />
+                    <button class="btn btn-sm" id="ai-save" type="button">Save</button>
+                    <button class="btn btn-sm" id="ai-test" type="button">Test</button>
+                    <button class="btn btn-sm" id="ai-clear" type="button">Disconnect</button>
+                  </div>
+                  <p class="ai-settings-status" id="ai-settings-status">Local assistant · no API key and no network request.</p>
+                  <p class="ai-settings-hint">The key stays in this browser. OpenAI, OpenRouter, Groq, Gemini and Ollama all use an OpenAI-compatible chat endpoint. For Ollama run <code>ollama serve</code> and allow this page with <code>OLLAMA_ORIGINS=*</code>.</p>
+                </details>
+              </div>
+            </section>
             <section class="ops-panel coordinators-panel">
               <div class="ops-panel-head">
                 <h3>Coordinators</h3>
@@ -679,7 +684,7 @@
             </section>
           </aside>
 
-          <div class="ops-stage">
+          <div class="ops-stage" id="ops-stage">
             <div class="stage-toolbar">
               <div class="view-tabs" role="tablist" aria-label="Simulator view">
                 <button type="button" class="is-active" data-view="command" role="tab" aria-selected="true">Command center</button>
@@ -729,23 +734,6 @@
               <div class="metric"><span>Shared map</span><strong id="m-shared">179</strong><small>records</small></div>
               <div class="metric"><span>Freshest obs.</span><strong id="m-fresh">1s</strong><small>observation age</small></div>
             </div>
-            <div class="arch-strip" aria-label="Live distributed architecture state">
-              <div class="arch-head">
-                <span class="mono">DISTRIBUTED ARCHITECTURE · LIVE STATE</span>
-                <span class="status-tag ok" id="arch-status">GUARDED</span>
-              </div>
-              <div class="arch-grid">
-                <div class="arch-cell"><span>Responsibility</span><b id="arch-levels">drone · group · network · human</b></div>
-                <div class="arch-cell"><span>Authority</span><b id="arch-authority">MAIN · term 1 · epoch 1</b></div>
-                <div class="arch-cell"><span>Heartbeats</span><b id="arch-heartbeats">MAIN 0.0s · BKUP 0.0s</b></div>
-                <div class="arch-cell"><span>Lease / quorum</span><b id="arch-lease">2.5s left · 0/5 witnesses</b></div>
-                <div class="arch-cell"><span>Split-brain guard</span><b id="arch-guard">armed · epochs enforced</b></div>
-                <div class="arch-cell"><span>Three channels</span><b id="arch-channels">S 0/20ms · T 0/80ms · B 0/240ms</b></div>
-                <div class="arch-cell"><span>Safety layer</span><b id="arch-safety">geofence · reserve 25%</b></div>
-                <div class="arch-cell"><span>Identity / privacy</span><b id="arch-trust">12/12 verified · onboard</b></div>
-              </div>
-              <div class="arch-audit"><span class="mono">TAMPER-EVIDENT AUDIT</span><span id="arch-audit">no signed events yet</span></div>
-            </div>
             <div class="layer-bar" aria-label="Map layers">
               <span class="layer-bar-label">MAP LAYERS</span>
               <label class="layer-toggle"><input type="checkbox" data-layer="links" checked /><span></span>Mesh links</label>
@@ -758,7 +746,7 @@
             </div>
           </div>
 
-          <aside class="ops-right" aria-label="Outcomes, telemetry, inspector and event log">
+          <aside class="ops-right" id="ops-right" aria-label="Outcomes, telemetry, inspector and event log">
             <section class="ops-panel outcomes-panel" aria-label="Run outcomes">
               <div class="ops-panel-head">
                 <h3><svg class="icon"><use href="#i-chart" /></svg>Outcomes</h3>
@@ -795,6 +783,23 @@
                 <span><i class="legend-dot buffered"></i>Buffered</span>
                 <span><i class="legend-dot packets"></i>Packets/s</span>
               </div>
+            </section>
+            <section class="arch-strip" aria-label="Live distributed architecture state">
+              <div class="arch-head">
+                <span class="mono">DISTRIBUTED ARCHITECTURE · LIVE STATE</span>
+                <span class="status-tag ok" id="arch-status">GUARDED</span>
+              </div>
+              <div class="arch-grid">
+                <div class="arch-cell"><span>Responsibility</span><b id="arch-levels">drone · group · network · human</b></div>
+                <div class="arch-cell"><span>Authority</span><b id="arch-authority">MAIN · term 1 · epoch 1</b></div>
+                <div class="arch-cell"><span>Heartbeats</span><b id="arch-heartbeats">MAIN 0.0s · BKUP 0.0s</b></div>
+                <div class="arch-cell"><span>Lease / quorum</span><b id="arch-lease">2.5s left · 0/5 witnesses</b></div>
+                <div class="arch-cell"><span>Split-brain guard</span><b id="arch-guard">armed · epochs enforced</b></div>
+                <div class="arch-cell"><span>Three channels</span><b id="arch-channels">S 0/20ms · T 0/80ms · B 0/240ms</b></div>
+                <div class="arch-cell"><span>Safety layer</span><b id="arch-safety">geofence · reserve 25%</b></div>
+                <div class="arch-cell"><span>Identity / privacy</span><b id="arch-trust">12/12 verified · onboard</b></div>
+              </div>
+              <div class="arch-audit"><span class="mono">TAMPER-EVIDENT AUDIT</span><span id="arch-audit">no signed events yet</span></div>
             </section>
             <section class="ops-panel inspector-panel">
               <div class="ops-panel-head">
@@ -1142,7 +1147,7 @@
               <div class="roadmap-top"><span class="phase-label">PHASE 1</span><span class="status-tag ok">Playable now</span></div>
               <h3>Software simulation</h3>
               <p>Create simulated drones and test individual AI agents, status reporting and basic data exchange.</p>
-              <a class="text-link" href="#simulator">Open the live simulation <svg class="icon"><use href="#i-arrow-right" /></svg></a>
+              <a class="text-link" href="#ops">Open the live simulation <svg class="icon"><use href="#i-arrow-right" /></svg></a>
             </div>
           </li>
           <li class="roadmap-item reveal"><span class="roadmap-marker"><span>2</span></span><div class="roadmap-card"><div class="roadmap-top"><span class="phase-label">PHASE 2</span></div><h3>Communication prototype</h3><p>Test authenticated device-to-device messaging and alternative network routes in a controlled environment.</p></div></li>
@@ -1207,7 +1212,7 @@
             <span class="diagram-line"></span>
             <span class="diagram-node drone">D08</span>
           </div>
-          <a class="btn btn-primary" href="#simulator"><svg class="icon"><use href="#i-play" /></svg>That is exactly what the simulator does</a>
+          <a class="btn btn-primary" href="#ops"><svg class="icon"><use href="#i-play" /></svg>That is exactly what the simulator does</a>
         </article>
       </div>
     </div>
@@ -1223,7 +1228,7 @@
           <p>Cut a link. Take out the Main AI. Lose a drone. Then watch the mesh reroute, the backup take over and the buffered records reconcile.</p>
         </div>
         <div class="cta-actions">
-          <a class="btn btn-primary btn-lg" href="#simulator"><svg class="icon"><use href="#i-zap" /></svg>Open the command center</a>
+          <a class="btn btn-primary btn-lg" href="#ops"><svg class="icon"><use href="#i-zap" /></svg>Open the command center</a>
           <button class="btn btn-ghost btn-lg" type="button" data-print><svg class="icon"><use href="#i-print" /></svg>Print the proposal</button>
         </div>
       </div>

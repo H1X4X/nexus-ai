@@ -2326,12 +2326,41 @@ html.js-anim .reveal.is-visible { opacity: 1; transform: none; }
 .ai-order-reply.ok { color: var(--green); }
 .ai-order-reply.warn { color: var(--amber); }
 
+/* The assistant is docked in the command rail so the map, the conversation
+   and the fleet controls stay on one screen on a desktop. */
+.ops-left .ai-console {
+  flex: none;
+  margin: 0;
+  padding: 13px 14px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: linear-gradient(180deg, rgba(10, 25, 38, 0.72), rgba(6, 16, 26, 0.6));
+}
+.ops-left .ai-chat { max-height: 168px; }
+.ops-left .ai-order-form { margin-top: 4px; }
+.ops-left .ai-order-input { flex-basis: 100%; }
+.ops-left .ai-order-send { width: 100%; }
+.ops-left .ai-order-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+.ops-left .ai-order-chips::-webkit-scrollbar { display: none; }
+.ops-left .ai-order-chip { flex: none; }
+.ops-left .ai-order-reply { flex-basis: 100%; }
+
 .ops-shell {
+  display: flex;
+  flex-direction: column;
+  height: clamp(560px, calc(100dvh - 56px), 800px);
   border: 1px solid var(--line-strong);
   border-radius: 20px;
   background: linear-gradient(180deg, rgba(8, 20, 32, 0.97), rgba(5, 12, 20, 0.98));
   box-shadow: 0 50px 120px -50px #000, inset 0 1px 0 rgba(255, 255, 255, 0.05);
   overflow: hidden;
+  scroll-margin-top: calc(var(--header-h) + 12px);
 }
 
 /* ---------- top bar ---------- */
@@ -2341,6 +2370,7 @@ html.js-anim .reveal.is-visible { opacity: 1; transform: none; }
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  flex: none;
   flex-wrap: wrap;
   padding: 12px 16px;
   border-bottom: 1px solid var(--line);
@@ -2376,6 +2406,37 @@ html.js-anim .reveal.is-visible { opacity: 1; transform: none; }
 .ops-state.bad { background: rgba(251, 113, 133, 0.12); color: var(--red); }
 
 .ops-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Panel switch used when the console becomes a single-column phone workspace. */
+.ops-panel-switch {
+  display: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(6, 16, 26, 0.72);
+}
+.ops-panel-switch button {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: none;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+.ops-panel-switch button:hover { color: var(--ink-2); background: rgba(120, 190, 220, 0.06); }
+.ops-panel-switch button.is-active {
+  border-color: rgba(34, 211, 238, 0.32);
+  background: rgba(34, 211, 238, 0.12);
+  color: var(--cyan-2);
+}
+.ops-panel-switch button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
 .tool-button {
   display: inline-flex;
   align-items: center;
@@ -2422,13 +2483,20 @@ html.js-anim .reveal.is-visible { opacity: 1; transform: none; }
 
 .ops-grid {
   display: grid;
-  grid-template-columns: 258px minmax(0, 1fr) 292px;
+  grid-template-columns: 268px minmax(0, 1fr) 296px;
   align-items: stretch;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 .ops-left, .ops-right {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   background: rgba(7, 18, 29, 0.6);
 }
 .ops-left { border-right: 1px solid var(--line); }
@@ -2583,8 +2651,6 @@ html.js-anim .reveal.is-visible { opacity: 1; transform: none; }
 .fleet-list {
   display: grid;
   gap: 3px;
-  max-height: 254px;
-  overflow-y: auto;
   padding-right: 3px;
 }
 .fleet-row {
@@ -2699,6 +2765,8 @@ html.js-anim .reveal.is-visible { opacity: 1; transform: none; }
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   background:
     radial-gradient(700px 420px at 50% 20%, rgba(11, 54, 75, 0.22), transparent 70%),
     #060f19;
@@ -2797,7 +2865,7 @@ html.js-anim .reveal.is-visible { opacity: 1; transform: none; }
 .canvas-wrap {
   position: relative;
   flex: 1 1 auto;
-  min-height: 470px;
+  min-height: 220px;
   overflow: hidden;
   touch-action: none;
 }
@@ -3022,6 +3090,10 @@ html.js-anim .reveal.is-visible { opacity: 1; transform: none; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* In the data rail the live architecture state is a narrow two-column block. */
+.ops-right .arch-strip { border-top: 0; border-bottom: 1px solid var(--line); }
+.ops-right .arch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ops-right .arch-audit { flex-wrap: wrap; gap: 3px 10px; }
 
 /* ---------- layers ---------- */
 
@@ -3284,8 +3356,6 @@ canvas.is-tasking { cursor: crosshair !important; }
   gap: 0;
   flex: 1 1 auto;
   min-height: 0;
-  max-height: 216px;
-  overflow-y: auto;
   padding-right: 3px;
   font-family: var(--font-mono);
 }
@@ -3368,7 +3438,7 @@ kbd {
   .primary-nav { gap: 0; }
   .primary-nav a { padding-inline: 9px; font-size: 0.81rem; }
   .version-pill { display: none; }
-  .ops-grid { grid-template-columns: 236px minmax(0, 1fr) 264px; }
+  .ops-grid { grid-template-columns: 226px minmax(0, 1fr) 252px; }
   .application-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .application-card:nth-child(4), .application-card:nth-child(5) { grid-column: span 1; }
 }
@@ -3398,23 +3468,43 @@ kbd {
   .cta-panel { grid-template-columns: 1fr; }
   .cta-actions { flex-direction: row; flex-wrap: wrap; }
   .cta-actions .btn { width: auto; }
-
+  .metric-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .metric:nth-child(3) { border-right: 0; }
+  .metric:nth-child(-n + 3) { border-bottom: 1px solid var(--line); }
+  .metric:nth-child(4), .metric:nth-child(5), .metric:nth-child(6) { border-right: 1px solid var(--line); }
+  .metric:nth-child(6) { border-right: 0; }
+  .env-options { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  .env-options::-webkit-scrollbar { display: none; }
+  .env-button { flex: none; }
+  .feature-rail { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .feature-rail::-webkit-scrollbar { display: none; }
+  .feature-chips { flex-wrap: nowrap; }
+  .layer-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .layer-bar::-webkit-scrollbar { display: none; }
+}
+/* Below this width the console becomes a one-screen workspace with Map / Commands / Data tabs. */
+@media (max-width: 960px) {
+  .ops-shell { height: clamp(560px, calc(100dvh - 24px), 860px); }
+  .ops-panel-switch { display: grid; }
   .ops-grid {
-    grid-template-columns: 1fr 1fr;
-    grid-template-areas:
-      "stage stage"
-      "left right";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "stage";
   }
-  .ops-stage { grid-area: stage; border-bottom: 1px solid var(--line); }
-  .ops-left { grid-area: left; border-right: 1px solid var(--line); }
-  .ops-right { grid-area: right; border-left: 0; }
-  /* Definite height: a percentage-height canvas inside an auto-height row can
-     feed its intrinsic size back into the layout and grow without limit. */
-  .canvas-wrap { height: 540px; min-height: 0; }
-  .fleet-list { max-height: 220px; }
+  .ops-stage { grid-area: stage; border-bottom: 0; }
+  .ops-left { grid-area: left; border-right: 0; border-top: 0; }
+  .ops-right { grid-area: right; border-left: 0; border-top: 0; }
+  .ops-left, .ops-right { display: none; }
+  .ops-grid[data-panel="left"] { grid-template-areas: "left"; }
+  .ops-grid[data-panel="right"] { grid-template-areas: "right"; }
+  .ops-grid[data-panel="left"] .ops-left { display: flex; }
+  .ops-grid[data-panel="right"] .ops-right { display: flex; }
+  .ops-grid[data-panel="left"] .ops-stage,
+  .ops-grid[data-panel="right"] .ops-stage { display: none; }
+  .ops-grid[data-panel="left"] .ops-right,
+  .ops-grid[data-panel="right"] .ops-left { display: none; }
+  .ops-left .ai-chat { max-height: 240px; }
+  .ops-stage { overflow-y: auto; }
   .event-panel { flex: 1 1 auto; }
-  .event-log { max-height: 210px; }
-  .ops-left, .ops-right { min-height: 0; }
 }
 
 @media (max-width: 900px) {
@@ -3484,23 +3574,6 @@ kbd {
   .ops-actions { width: 100%; justify-content: space-between; }
   .tool-button span { display: none; }
   .tool-button { padding: 0 9px; }
-  .ops-grid {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "stage"
-      "left"
-      "right";
-  }
-  .ops-left { border-right: 0; border-top: 1px solid var(--line); }
-  .ops-right { border-left: 0; border-top: 1px solid var(--line); }
-  .canvas-wrap { height: 380px; min-height: 0; }
-  .metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .metric { border-bottom: 1px solid var(--line); }
-  .metric:nth-child(3) { border-right: 1px solid var(--line); }
-  .metric:nth-child(2n) { border-right: 0; }
-  .metric:nth-child(5), .metric:nth-child(6) { border-bottom: 0; }
-  .fleet-list { max-height: 210px; }
-  .event-log { max-height: 220px; }
   .stage-toolbar { padding: 9px 11px; }
   /* Keep camera presets visible on small screens so Top-down is one tap away. */
   .camera-presets { display: inline-flex; gap: 3px; }
@@ -3614,7 +3687,9 @@ kbd {
 }
 #sim-step[aria-pressed="true"] { border-color: rgba(251, 191, 36, 0.4); color: var(--amber); }
 
-/* Focus mode: hide the essay, expand the live simulator. */
+/* Focus mode fills the screen with the whole command workspace: map, assistant,
+   commands and telemetry. Each rail scrolls on its own. */
+body.focus-mode { overflow: hidden; }
 body.focus-mode .site-header,
 body.focus-mode .site-footer,
 body.focus-mode .final-cta,
@@ -3622,26 +3697,25 @@ body.focus-mode .section:not(.section-ops),
 body.focus-mode .section-ops .section-head,
 body.focus-mode .scenario-bar,
 body.focus-mode .run-bar,
-body.focus-mode .ai-console,
 body.focus-mode .scenario-notes,
 body.focus-mode .sim-shortcuts { display: none !important; }
-body.focus-mode .section-ops { min-height: 100vh; padding-top: 18px; padding-bottom: 24px; }
-body.focus-mode .ops-shell { max-width: none; border-radius: 14px; }
-body.focus-mode .ops-grid { grid-template-columns: minmax(0, 1fr); }
-body.focus-mode .ops-left,
-body.focus-mode .ops-right { display: none; }
-body.focus-mode .ops-topbar { position: sticky; top: 0; z-index: 5; }
-body.focus-mode .canvas-wrap { height: calc(100vh - 260px); min-height: 420px; }
-
-@media (max-width: 1080px) {
-  body.focus-mode .canvas-wrap { height: calc(100vh - 240px); }
+body.focus-mode .section-ops { height: 100dvh; min-height: 0; padding: 8px 0; }
+body.focus-mode .section-ops > .container {
+  display: flex;
+  width: calc(100% - 16px);
+  max-width: none;
+  height: 100%;
 }
+body.focus-mode .ops-shell { flex: 1 1 auto; height: 100%; max-width: none; border-radius: 12px; }
+body.focus-mode .ops-grid { flex: 1 1 auto; min-height: 0; }
+
 @media (max-width: 720px) {
   .ops-actions .tool-button { min-width: 34px; justify-content: center; }
   .scenario-chip { flex: 1 1 auto; }
   .fault-panel .fault-button { min-height: 42px; }
   .metrics-chart { height: 76px; }
-  body.focus-mode .canvas-wrap { height: calc(100vh - 300px); min-height: 340px; }
+  body.focus-mode .section-ops { padding: 4px 0; }
+  body.focus-mode .section-ops > .container { width: calc(100% - 8px); }
 }
 @media (max-width: 480px) {
   .ops-title { width: 100%; }
