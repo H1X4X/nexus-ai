@@ -10,7 +10,7 @@ The site combines the full proposal with a working browser-based simulation: a 7
 
 - **Engineering proposal** — architecture, operating process, self-healing behavior, shared map, storage, human supervision, security, applications, challenges, roadmap, and vision.
 - **Live command center** — an interactive 3D mesh simulator with topology view, camera presets, layer controls, node inspector, event log, four scenarios, a telemetry history chart, and keyboard shortcuts.
-- **Focus mode** — hide the proposal and turn the whole simulator into a full-screen workspace: map, assistant, commands and live data together, with each panel scrolling on its own (one button or the `F` key).
+- **Focus mode** — hide the proposal and expand the simulator to a near full-screen command console, with one button or the `F` key.
 - **Reproducible runs** — seeded scenarios with shareable links, JSON/CSV export and a captioned PNG snapshot of the current view.
 - **Shared environmental map** — 8 doubled battlefield maps with terrain, water, forests, warehouse and apartment buildings, roads, 6 situations, and live/stale/lost feature freshness.
 - **Mission-driven fleet** — waypoint routes, heading- and line-of-sight-aware sensing, obstacle avoidance, wind drift, takeoff/cruise/survey/RTL/landing modes and battery-aware decisions.

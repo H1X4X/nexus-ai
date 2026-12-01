@@ -982,7 +982,6 @@
     aiBusy: false,
     aiChat: [],
     view: "command",
-    opsPanel: "stage",
     layers: {
       links: true,
       packets: true,
@@ -1476,7 +1475,6 @@
     simStep: $("#sim-step"),
     simReset: $("#sim-reset"),
     simFocus: $("#sim-focus"),
-    opsPanelSwitch: $("#ops-panel-switch"),
     metricsChart: $("#metrics-chart"),
     runSnapshot: $("#run-snapshot"),
     fleetList: $("#fleet-list"),
@@ -3593,53 +3591,6 @@
     updateUI(true);
   }
 
-  // On phones the console is a single-screen workspace: only one of the map,
-  // command rail or data rail is visible at a time.
-  function setOpsPanel(panel, silent) {
-    const next = panel === "left" || panel === "right" ? panel : "stage";
-    state.opsPanel = next;
-    const grid = $(".ops-grid");
-    if (grid) grid.dataset.panel = next;
-    if (el.opsPanelSwitch) {
-      for (const button of el.opsPanelSwitch.querySelectorAll("[data-ops-panel]")) {
-        const active = button.dataset.opsPanel === next;
-        button.classList.toggle("is-active", active);
-        button.setAttribute("aria-selected", String(active));
-        button.tabIndex = active ? 0 : -1;
-      }
-    }
-    if (silent) return;
-    const reflow = () => {
-      resizeCanvas();
-      resizeThree();
-      drawTelemetryChart();
-    };
-    requestAnimationFrame(reflow);
-  }
-
-  function bindOpsPanelSwitch() {
-    if (!el.opsPanelSwitch) return;
-    el.opsPanelSwitch.addEventListener("click", (e) => {
-      const button = e.target.closest("[data-ops-panel]");
-      if (!button) return;
-      setOpsPanel(button.dataset.opsPanel);
-    });
-    el.opsPanelSwitch.addEventListener("keydown", (e) => {
-      if (!/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) return;
-      const buttons = Array.from(el.opsPanelSwitch.querySelectorAll("[data-ops-panel]"));
-      const current = buttons.indexOf(document.activeElement);
-      if (current < 0) return;
-      e.preventDefault();
-      let next = current;
-      if (e.key === "Home") next = 0;
-      else if (e.key === "End") next = buttons.length - 1;
-      else next = (current + (e.key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length;
-      buttons[next].focus();
-      setOpsPanel(buttons[next].dataset.opsPanel);
-    });
-    setOpsPanel(state.opsPanel, true);
-  }
-
   function toggleFocus() {
     state.focus = !state.focus;
     document.body.classList.toggle("focus-mode", state.focus);
@@ -3647,9 +3598,7 @@
       el.simFocus.setAttribute("aria-pressed", String(state.focus));
       const label = el.simFocus.querySelector("span");
       if (label) label.textContent = state.focus ? "Exit focus" : "Focus";
-      el.simFocus.title = state.focus
-        ? "Exit focus mode (F)"
-        : "Focus mode — fill the screen with the map, assistant and live data (F)";
+      el.simFocus.title = state.focus ? "Exit focus mode (F)" : "Focus mode — hide the proposal and expand the simulator (F)";
     }
     if (state.focus) scrollToSim();
     const reflow = () => {
@@ -9477,7 +9426,7 @@
      ============================================================ */
 
   function scrollToSim() {
-    const sim = $("#ops") || $("#simulator");
+    const sim = $("#simulator");
     if (sim) sim.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
   }
 
@@ -9674,7 +9623,6 @@
     if (el.runSnapshot) el.runSnapshot.addEventListener("click", exportSnapshot);
     if (el.simStep) el.simStep.addEventListener("click", stepSimulation);
     if (el.simFocus) el.simFocus.addEventListener("click", toggleFocus);
-    bindOpsPanelSwitch();
     if (el.runDrill) el.runDrill.addEventListener("click", runDrill);
     if (el.aiOrderForm) {
       el.aiOrderForm.addEventListener("submit", (e) => {
