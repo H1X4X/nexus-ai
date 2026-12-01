@@ -192,7 +192,7 @@
       <a href="#roadmap">Roadmap</a>
     </nav>
     <div class="header-actions">
-      <span class="version-pill">v6.19.0 · interactive</span>
+      <span class="version-pill">v6.20.0 · interactive</span>
       <a class="btn btn-primary btn-sm header-cta" href="#simulator"><svg class="icon"><use href="#i-play" /></svg>Launch simulator</a>
       <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open menu">
         <svg class="icon icon-open"><use href="#i-menu" /></svg>
@@ -220,7 +220,7 @@
     <div class="hero-gridlines" aria-hidden="true"></div>
     <div class="container hero-grid">
       <div class="hero-copy">
-        <p class="hero-eyebrow"><span class="live-dot" aria-hidden="true"></span>Concept document · v6.19.0 · interactive edition</p>
+        <p class="hero-eyebrow"><span class="live-dot" aria-hidden="true"></span>Concept document · v6.20.0 · interactive edition</p>
         <h1 id="hero-title">NEXUS <span class="grad-text">AI</span></h1>
         <p class="hero-sub">Distributed Intelligent<br />Drone Network</p>
         <p class="hero-lead">A scalable fleet of AI drones that think locally, share what they learn, and keep working when links fail. Explore the full engineering proposal — then break the network yourself in the live command center.</p>
@@ -554,29 +554,44 @@
       </div>
 
       <div class="ai-console reveal" id="ai-console">
-        <form class="ai-order-form" id="ai-order-form" autocomplete="off">
+        <div class="ai-console-head">
           <span class="ai-console-title">
             <svg class="icon"><use href="#i-brain" /></svg>
             <strong>AI ASSISTANT</strong>
-            <span class="ai-console-tag" id="ai-console-tag">local assistant · live link</span>
+            <span class="ai-console-tag" id="ai-console-tag">local assistant · offline</span>
           </span>
-          <label class="sr-only" for="ai-order">Ask the AI assistant to order the drones</label>
-          <input class="ai-order-input" id="ai-order" type="text" maxlength="120" placeholder="Ask the assistant — e.g. “scan the fire with two drones”" />
-          <button class="btn btn-sm ai-order-send" id="ai-order-send" type="submit">Give order</button>
+          <button class="btn btn-sm ai-chat-new" id="ai-chat-new" type="button">New chat</button>
+        </div>
+        <div class="ai-chat" id="ai-chat" role="log" aria-live="polite" aria-label="Assistant conversation"></div>
+        <form class="ai-order-form" id="ai-order-form" autocomplete="off">
+          <label class="sr-only" for="ai-order">Talk to the AI assistant</label>
+          <input class="ai-order-input" id="ai-order" type="text" maxlength="240" placeholder="Talk to the assistant — e.g. “find the survivors and send two drones”" />
+          <button class="btn btn-sm ai-order-send" id="ai-order-send" type="submit">Send</button>
         </form>
         <div class="ai-console-foot">
           <div class="ai-order-chips" id="ai-order-chips" aria-label="Suggested orders"></div>
-          <p class="ai-order-reply" id="ai-order-reply" role="status" aria-live="polite">Assistant ready — give it an order and it will task the drones in the live simulation.</p>
+          <p class="ai-order-reply" id="ai-order-reply" role="status" aria-live="polite">Local assistant ready. Connect a model below for free-form chat.</p>
           <details class="ai-settings" id="ai-settings">
-            <summary>Assistant settings (optional — connect a hosted model)</summary>
+            <summary>Assistant settings — connect a real model</summary>
             <div class="ai-settings-row">
-              <input class="ai-settings-input" id="ai-key" type="password" placeholder="API key (OpenAI-compatible)" autocomplete="off" />
-              <input class="ai-settings-input" id="ai-model" type="text" placeholder="model (gpt-4o-mini)" />
+              <select class="ai-settings-input ai-settings-provider" id="ai-provider" aria-label="AI provider">
+                <option value="local">Local assistant (offline)</option>
+                <option value="openai">OpenAI</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="groq">Groq</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="ollama">Local Ollama</option>
+                <option value="custom">Custom endpoint</option>
+              </select>
+              <input class="ai-settings-input" id="ai-key" type="password" placeholder="API key" autocomplete="off" />
+              <input class="ai-settings-input" id="ai-model" type="text" placeholder="model" />
               <input class="ai-settings-input ai-settings-endpoint" id="ai-endpoint" type="text" placeholder="endpoint URL" />
               <button class="btn btn-sm" id="ai-save" type="button">Save</button>
-              <button class="btn btn-sm" id="ai-clear" type="button">Clear</button>
+              <button class="btn btn-sm" id="ai-test" type="button">Test</button>
+              <button class="btn btn-sm" id="ai-clear" type="button">Disconnect</button>
             </div>
-            <p class="ai-settings-status" id="ai-settings-status">Local assistant · order parser runs in this page.</p>
+            <p class="ai-settings-status" id="ai-settings-status">Local assistant · no API key and no network request.</p>
+            <p class="ai-settings-hint">The key stays in this browser. OpenAI, OpenRouter, Groq, Gemini and Ollama all use an OpenAI-compatible chat endpoint. For Ollama run <code>ollama serve</code> and allow this page with <code>OLLAMA_ORIGINS=*</code>.</p>
           </details>
         </div>
       </div>
@@ -1224,7 +1239,7 @@
         <span class="brand-copy"><strong>NEXUS AI</strong><small>Distributed drone network</small></span>
       </a>
       <p>A distributed intelligent drone network for civilian monitoring, search and rescue, and disaster response. Designed to keep working when individual devices or links do not.</p>
-      <span class="footer-version">Concept document · v6.19.0 · interactive edition</span>
+      <span class="footer-version">Concept document · v6.20.0 · interactive edition</span>
     </div>
     <div class="footer-col">
       <h3>Proposal</h3>

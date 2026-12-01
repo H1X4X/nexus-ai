@@ -55,16 +55,26 @@ test("no external runtime scripts or stylesheets", () => {
 test("AI assistant console is wired to the live fleet", () => {
   for (const id of [
     "ai-console", "ai-console-tag", "ai-order-form", "ai-order", "ai-order-send",
-    "ai-order-reply", "ai-settings", "ai-key", "ai-model", "ai-endpoint",
-    "ai-save", "ai-clear", "ai-settings-status"
+    "ai-order-reply", "ai-chat", "ai-chat-new", "ai-settings", "ai-provider",
+    "ai-key", "ai-model", "ai-endpoint", "ai-save", "ai-test", "ai-clear",
+    "ai-settings-status"
   ]) {
     assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
   }
   assert.match(html, /AI ASSISTANT/);
-  assert.match(js, /function runOrderAI/);
+  for (const provider of ["local", "openai", "openrouter", "groq", "gemini", "ollama", "custom"]) {
+    assert.match(html, new RegExp(`<option value="${provider}">`), `missing ${provider} provider`);
+  }
+  assert.match(js, /function runAssistantTurn/);
+  assert.match(js, /function sendAssistantMessage/);
   assert.match(js, /function dispatchParsedOrder/);
+  assert.match(js, /function parseAssistantPayload/);
+  assert.match(js, /function buildAiSystemPrompt/);
+  assert.match(js, /Live simulation snapshot/);
   assert.match(js, /droneSystem\.dispatchTo/);
   assert.match(js, /AI assistant/);
+  assert.match(css, /\.ai-msg\.assistant/);
+  assert.match(css, /\.ai-chat\s*\{/);
 });
 
 test("every #id selector used by app.js exists in index.html", () => {

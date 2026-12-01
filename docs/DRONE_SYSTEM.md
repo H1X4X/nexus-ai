@@ -127,10 +127,15 @@ Every waypoint has a matching task in `d.taskQueue`, so mission state is explici
 `parseOrder(text, { features, halfExtent })` is the AI assistant's rule-based
 intent parser. It never calls the network and never uses randomness, so an
 order parses identically in the browser and in the tests. It returns
-`{ ok, intent, count, target, wide, featureId, label, summary, note, steps, chain }`
+`{ ok, intent, count, target, wide, featureId, label, droneIds, summary, note, steps, chain }`
 for the console to dispatch. Understood orders are `scan`/`inspect` (a feature
 label, a compass sector or the whole arena), `status`, `recall`, `resume` and
 `help`.
+Natural variants are covered: “find the survivors”, “bring the drones home”,
+“return all drones to base”, “stop and come back”, “what's happening”, “how many
+drones do we have”, “fly to the northwest” and “spread out and search”. A named
+aircraft such as “drone 4” or “D4” resolves to `droneIds: ["D04"]` and overrides
+the spoken count.
 `then`, `and then`, `after that` and `followed by` chain steps: `steps` holds
 each parsed step in run order, `chain` is true when there is more than one, and
 the top-level fields mirror the first step. A dispatched aircraft signals the

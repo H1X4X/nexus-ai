@@ -136,7 +136,13 @@
 
   // Verbs that mean "go look at this", used when an order names a place but
   // no explicit action.
-  const ORDER_SCAN_WORDS = /\b(scan|inspect|survey|check|search|sweep|look at|recon)\b/;
+  const ORDER_SCAN_WORDS = /\b(scan|inspect|survey|check|search|sweep|look at|look for|find|locate|recon|cover|patrol|monitor|watch|fly to|go to|head to|move to|take a look at|check out)\b/;
+
+  const orderWordHit = (token, word) =>
+    token === word ||
+    token === word + "s" ||
+    token === word + "es" ||
+    (word.length > 3 && token.length > word.length && token.indexOf(word) === 0);
 
   // A feature is matched by its full label, its id, a word from its label, or
   // its type. A label number ("fire 2") then picks between same-type features.
@@ -150,8 +156,8 @@
       let score = 0;
       if (label && (" " + text + " ").indexOf(" " + label + " ") >= 0) score = 4;
       else if (f.id && tokens.indexOf(String(f.id).toLowerCase()) >= 0) score = 3;
-      else if (words.some((w) => w.length > 2 && tokens.indexOf(w) >= 0)) score = 2;
-      else if (f.type && tokens.indexOf(String(f.type).toLowerCase()) >= 0) score = 1;
+      else if (words.some((w) => w.length > 2 && tokens.some((t) => orderWordHit(t, w)))) score = 2;
+      else if (f.type && tokens.some((t) => orderWordHit(t, String(f.type).toLowerCase()))) score = 1;
       if (score && number && tokens.indexOf(number) >= 0) score += 2;
       if (score > bestScore) {
         bestScore = score;
@@ -182,6 +188,7 @@
       target: null,
       wide: false,
       featureId: null,
+      droneIds: [],
       label: "",
       summary: "",
       note: ""
@@ -192,9 +199,9 @@
 
     let intent = null;
     if (has(/\b(help|commands?|what can you do|examples?)\b/)) intent = "help";
-    else if (has(/\b(recall|rtl|come home|return home|return to base)\b/)) intent = "recall";
-    else if (has(/\b(resume|return to (?:its|their) route|cancel (?:the )?task|abort(?: the)? task)\b/)) intent = "resume";
-    else if (has(/\b(status|fleet health|how is the fleet|what is the fleet doing|battery status)\b/)) intent = "status";
+    else if (has(/\b(recall|rtl|rtb|come home|come back|return home|return to base|return to the outposts?|return (?:(?:all|the)\s+)?(?:(?:drones?|fleet|aircraft|units?)\s+)?to\s+(?:base|the outposts?|home)|bring (?:the )?(?:drones?|fleet|aircraft|units?)?\s*home|head home|go home|stop and (?:come|return)(?: back)?)\b/)) intent = "recall";
+    else if (has(/\b(resume|continue|carry on|return to (?:its|their) route|cancel (?:the )?task|abort(?: the)? task|start (?:the )?mission|begin (?:the )?mission|launch (?:the )?mission)\b/)) intent = "resume";
+    else if (has(/\b(status|sitrep|situation report|what\s+s\s+(?:happening|going on)|what\s+is\s+(?:happening|going on)|how\s+s\s+(?:the\s+)?(?:fleet|drones?)|how\s+are\s+(?:the\s+)?(?:drones?|things)|how is the fleet|fleet health|battery status|battery level|battery percentage|low battery|how many (?:drones?|aircraft|units?)|number of drones|tell me about (?:the )?fleet|which map|what map|what is the fleet doing|what are the drones doing|report status|give me a report)\b/)) intent = "status";
 
     const counted = text.match(
       new RegExp("\\b(\\d{1,2}|" + ORDER_NUMBER_WORDS + ")\\s+(?:of\\s+)?(?:the\\s+)?(?:drones?|aircraft|units?|uavs?)\\b")
@@ -202,10 +209,19 @@
     const countToken = counted && counted[1];
     const requested = countToken ? ORDER_WORD_NUMBERS[countToken] || Number(countToken) : 0;
 
+    const droneIds = [];
+    for (const match of text.matchAll(/\b(?:drone|d)\s*#?(\d{1,2})\b/g)) {
+      const id = "D" + String(Number(match[1])).padStart(2, "0");
+      if (droneIds.indexOf(id) < 0) droneIds.push(id);
+    }
+    step.droneIds = droneIds;
+
     const feature = matchOrderFeature(tokens, text, features);
     const compass = ORDER_COMPASS.find((dir) => text.indexOf(dir.id) >= 0) || null;
     const wide = has(/\b(?:whole|entire|full)\s+(?:area|sector|map|arena|field|ground)\b/) ||
-      has(/\b(everything|all of it|wide area)\b/);
+      has(/\b(everything|all of it|wide area|search area|spread out)\b/) ||
+      has(/\b(?:search|sweep|scan|cover|find)\s+(?:the\s+)?(?:area|map|arena|survivors?|people|victims|targets|hazards)\b/) ||
+      has(/\b(?:start|begin)\s+(?:the\s+)?(?:search|sweep)\b/);
     const spread = halfExtent * 0.58;
 
     if (feature) {
@@ -241,7 +257,7 @@
       step.label = "centre sector";
       step.target = { x: 0, z: 0 };
     }
-    step.count = clamp(Math.round(requested || (step.wide ? 4 : feature ? 2 : 3)), 1, ORDER_MAX_AIRCRAFT);
+    step.count = clamp(Math.round(step.droneIds.length || requested || (step.wide ? 4 : feature ? 2 : 3)), 1, ORDER_MAX_AIRCRAFT);
     step.ok = true;
     step.summary = "Scan · " + step.label + " · " + step.count + " aircraft";
     return step;
@@ -256,6 +272,10 @@
     const halfExtent = Math.max(6, Number(options.halfExtent) || DEFAULT_WORLD.halfExtent);
     const normalized = raw
       .toLowerCase()
+      .replace(/\bnortheast\b/g, "north east")
+      .replace(/\bnorthwest\b/g, "north west")
+      .replace(/\bsoutheast\b/g, "south east")
+      .replace(/\bsouthwest\b/g, "south west")
       .replace(/[-_/]+/g, " ")
       .replace(/[^a-z0-9 ]+/g, " ")
       .replace(/\s+/g, " ")

@@ -159,3 +159,47 @@ test("a parsed order can be dispatched as a real operator task", () => {
   sys.resumeMission(picks[0]);
   assert.equal(picks[0].operatorTask, null, "resuming clears the off-route mark");
 });
+
+test("AI assistant understands natural phrasing and named aircraft", () => {
+  const bring = DS.parseOrder("bring the drones home", options);
+  assert.equal(bring.intent, "recall");
+  assert.equal(bring.ok, true);
+
+  const returnAll = DS.parseOrder("return all drones to base", options);
+  assert.equal(returnAll.intent, "recall");
+
+  const stop = DS.parseOrder("stop and come back", options);
+  assert.equal(stop.intent, "recall");
+
+  const sitrep = DS.parseOrder("what's happening", options);
+  assert.equal(sitrep.intent, "status");
+  assert.equal(sitrep.ok, true);
+
+  const goingOn = DS.parseOrder("what is going on", options);
+  assert.equal(goingOn.intent, "status");
+
+  const fleetCount = DS.parseOrder("how many drones do we have", options);
+  assert.equal(fleetCount.intent, "status");
+
+  const battery = DS.parseOrder("what is the battery level", options);
+  assert.equal(battery.intent, "status");
+
+  const aboutFleet = DS.parseOrder("tell me about the fleet", options);
+  assert.equal(aboutFleet.intent, "status");
+
+  const northwest = DS.parseOrder("fly to the northwest", options);
+  assert.equal(northwest.label, "north-west sector");
+
+  const survivors = DS.parseOrder("find the survivors", options);
+  assert.equal(survivors.intent, "scan");
+  assert.equal(survivors.featureId, "S1");
+
+  const named = DS.parseOrder("send drone 4 to inspect the fire", options);
+  assert.equal(named.ok, true);
+  assert.deepEqual(named.droneIds, ["D04"]);
+  assert.equal(named.count, 1);
+
+  const spread = DS.parseOrder("spread out and search", options);
+  assert.equal(spread.wide, true);
+  assert.equal(spread.label, "whole sector");
+});

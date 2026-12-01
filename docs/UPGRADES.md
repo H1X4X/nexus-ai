@@ -1,8 +1,21 @@
 # NEXUS AI upgrade notes
 
-This document records the v2 upgrade applied to the original single-page prototype, the v3 3D-map visual overhaul, the v4 distributed-architecture upgrade, the v5 physical-world/mission-AI upgrade, the v6 reusable drone-system extraction, the v6.1 performance/accessibility pass, the v6.2 scene-realism pass, the v6.3 street-and-block pass and the v6.19 AI-assistant pass. The app remains dependency-free at runtime: plain JavaScript, local fonts and a locally vendored Three.js r128.
+This document records the v2 upgrade applied to the original single-page prototype, the v3 3D-map visual overhaul, the v4 distributed-architecture upgrade, the v5 physical-world/mission-AI upgrade, the v6 reusable drone-system extraction, the v6.1 performance/accessibility pass, the v6.2 scene-realism pass, the v6.3 street-and-block pass, the v6.19 AI-assistant pass and the v6.20 conversational-assistant pass. The app remains dependency-free at runtime: plain JavaScript, local fonts and a locally vendored Three.js r128.
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
+
+## v6.20.0 – a real conversation, with drone orders inside it
+
+v6.19 could turn one plain-language order into a drone task. This release makes the assistant a conversation: it keeps context across turns, answers questions about the live simulation, and can carry several actions in a single reply while still tasking the real fleet.
+
+- **Chat transcript** – the console is a scrollable conversation with operator and assistant bubbles, small step notes, a typing state and a **New chat** button. Replies are rendered with `textContent`, so model output cannot inject markup.
+- **Provider presets** – **Assistant settings** offers Local parser, OpenAI, OpenRouter, Groq, Google Gemini, local Ollama and a custom OpenAI-compatible endpoint. The provider fills in its default model and endpoint; the key, model and endpoint persist in this browser only. Disconnect returns to local mode and clears them.
+- **No request until configured** – local mode is the default and makes no network call at all. A hosted provider is contacted only after the operator saves it and sends a message. **Test** checks the connection and reports the model and round-trip time.
+- **Live, multi-turn context** – every hosted turn sends recent conversation plus a snapshot of the current map, situation, features, drone batteries, positions, missions and task state. The assistant is told never to invent drone ids, feature ids, batteries or positions.
+- **Conversation and actions in one reply** – the model returns `{reply, actions}`. The reply is added to the transcript; each action is normalised through the same local order path and dispatched through `droneSystem.dispatchTo()`. Actions can chain, and an action can name exact aircraft (`droneIds: ["D04"]`). Aliases such as `inspect`, `recon`, `RTL` and `sitrep` normalise to the local intents.
+- **Better offline conversation** – local mode answers greetings, help and fleet questions directly, including “what's happening”, “how many drones do we have”, “battery level” and “tell me about the fleet”. Orders still run through the deterministic parser, and a failed hosted request falls back to this local conversation instead of losing the message.
+- **Broader order parser** – natural phrasing such as “bring the drones home”, “return all drones to base”, “stop and come back”, “find the survivors”, “fly to the northwest”, “spread out and search” and named aircraft (“drone 4” → `D04`) now resolves to real orders.
+- **Verification** – a new `tests/assistant-chat.test.mjs` boots the page with a controllable `fetch` stub and covers local chat, a hosted turn with an action, fallback on network failure, payload parsing, action normalisation and a local fleet question. `tests/orders.test.mjs` and `tests/wiring.test.mjs` cover the expanded parser and chat controls. `npm run verify` passes all tests, and a browser check of local mode plus a mocked hosted turn reports zero console warnings or errors.
 
 ## v6.19.0 – AI assistant tasks the drones
 
