@@ -189,10 +189,11 @@
       <a href="#simulator">Live simulator</a>
       <a href="#healing">Self-healing</a>
       <a href="#map">Shared map</a>
+      <a href="#security">Security</a>
       <a href="#roadmap">Roadmap</a>
     </nav>
     <div class="header-actions">
-      <span class="version-pill">v6.20.0 · interactive</span>
+      <span class="version-pill">v6.21.0 · interactive</span>
       <a class="btn btn-primary btn-sm header-cta" href="#simulator"><svg class="icon"><use href="#i-play" /></svg>Launch simulator</a>
       <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open menu">
         <svg class="icon icon-open"><use href="#i-menu" /></svg>
@@ -220,7 +221,7 @@
     <div class="hero-gridlines" aria-hidden="true"></div>
     <div class="container hero-grid">
       <div class="hero-copy">
-        <p class="hero-eyebrow"><span class="live-dot" aria-hidden="true"></span>Concept document · v6.20.0 · interactive edition</p>
+        <p class="hero-eyebrow"><span class="live-dot" aria-hidden="true"></span>Concept document · v6.21.0 · interactive edition</p>
         <h1 id="hero-title">NEXUS <span class="grad-text">AI</span></h1>
         <p class="hero-sub">Distributed Intelligent<br />Drone Network</p>
         <p class="hero-lead">A scalable fleet of AI drones that think locally, share what they learn, and keep working when links fail. Explore the full engineering proposal — then break the network yourself in the live command center.</p>
@@ -512,7 +513,7 @@
         <button class="scenario-chip" type="button" data-scenario="main"><span>02</span>Fail the Main AI</button>
         <button class="scenario-chip" type="button" data-scenario="drone"><span>03</span>Lose a drone</button>
         <button class="scenario-chip" type="button" data-scenario="blackout"><span>04</span>Comms blackout</button>
-        <span class="scenario-hint">Everything runs locally in your browser. No data leaves the page.</span>
+        <span class="scenario-hint">Runs in your browser. The offline assistant sends nothing; a connected model only sees what you send it.</span>
       </div>
 
       <div class="run-bar reveal" id="run-bar" aria-label="Current reproducible run">
@@ -528,6 +529,7 @@
           </span>
           <span class="run-item run-scrub-item">
             <label class="run-label" for="run-scrub">Timeline</label>
+            <span class="run-param" id="run-param" title="The t parameter in the URL is this run time in seconds. Copy run link keeps it.">?t = 0.0 s</span>
             <input class="run-scrub" id="run-scrub" type="range" min="0" max="0" step="1" value="0" aria-label="Scrub the recorded run" title="Drag to rewind the run · Copy link shares this moment" disabled>
             <span class="mono run-scrub-time" id="run-scrub-time">T+00:00</span>
           </span>
@@ -537,8 +539,8 @@
           </span>
         </div>
         <div class="run-actions">
-          <button class="tool-button" id="run-copy" type="button" title="Copy a link that reproduces this run" aria-label="Copy link">
-            <svg class="icon"><use href="#i-link" /></svg><span>Copy link</span>
+          <button class="tool-button" id="run-copy" type="button" title="Copy a link that reopens this run at this moment — seed, scenario, map, situation, ?t time and ?ops operator inputs" aria-label="Copy run link">
+            <svg class="icon"><use href="#i-link" /></svg><span>Copy run link</span>
           </button>
           <button class="tool-button" id="run-export" type="button" title="Download the run summary as JSON" aria-label="Export JSON">
             <svg class="icon"><use href="#i-download" /></svg><span>Export JSON</span>
@@ -590,8 +592,9 @@
               <button class="btn btn-sm" id="ai-test" type="button">Test</button>
               <button class="btn btn-sm" id="ai-clear" type="button">Disconnect</button>
             </div>
+            <p class="ai-key-warning" id="ai-key-warning">Privacy: a connected model receives your messages and a live fleet snapshot with each request. The key is kept in this tab only (session storage) and is sent to the endpoint you chose — never anywhere else.</p>
             <p class="ai-settings-status" id="ai-settings-status">Local assistant · no API key and no network request.</p>
-            <p class="ai-settings-hint">The key stays in this browser. OpenAI, OpenRouter, Groq, Gemini and Ollama all use an OpenAI-compatible chat endpoint. For Ollama run <code>ollama serve</code> and allow this page with <code>OLLAMA_ORIGINS=*</code>.</p>
+            <p class="ai-settings-hint">The key stays in this browser tab and is cleared when the tab closes. OpenAI, OpenRouter, Groq, Gemini and Ollama all use an OpenAI-compatible chat endpoint. For Ollama run <code>ollama serve</code> and allow this page with <code>OLLAMA_ORIGINS=*</code>.</p>
           </details>
         </div>
       </div>
@@ -621,6 +624,12 @@
             </button>
             <button class="tool-button" id="sim-reset" type="button" title="Reset simulation (R)">
               <svg class="icon"><use href="#i-reset" /></svg><span>Reset</span>
+            </button>
+            <button class="tool-button" id="ops-advanced" type="button" aria-pressed="false" title="Show the distributed-architecture panel and telemetry history">
+              <svg class="icon"><use href="#i-layers" /></svg><span>Advanced</span>
+            </button>
+            <button class="tool-button" id="ops-lowpower" type="button" aria-pressed="false" title="Low-power mode — fewer 3D effects and a lower render resolution">
+              <svg class="icon"><use href="#i-battery" /></svg><span>Low power</span>
             </button>
             <button class="tool-button" id="sim-focus" type="button" aria-pressed="false" title="Focus mode — hide the proposal and expand the simulator (F)">
               <svg class="icon"><use href="#i-focus" /></svg><span>Focus</span>
@@ -708,6 +717,13 @@
             <div class="canvas-wrap">
               <canvas id="ops-canvas-3d" aria-label="Three dimensional battlefield view of the drone mesh. Drag to orbit, scroll to zoom, right-drag to pan, click a drone to inspect it."></canvas>
               <canvas id="ops-canvas" aria-label="Two dimensional network map of the drone mesh. Click a node to inspect it, drag to pan."></canvas>
+              <div class="canvas-lock" id="canvas-lock" hidden>
+                <button class="canvas-lock-button" id="canvas-unlock" type="button">
+                  <svg class="icon"><use href="#i-focus" /></svg>
+                  <span>Tap to interact</span>
+                  <small>The 3D view takes over dragging and pinching only after this tap, so the page still scrolls here.</small>
+                </button>
+              </div>
               <div class="stage-badge"><span class="live-dot"></span>SIMULATED TELEMETRY</div>
               <div class="compass" id="cam-compass" aria-hidden="true" title="Camera heading, pitch and distance">
                 <span class="compass-dial"><span class="compass-needle" id="compass-needle">▲</span></span>
@@ -729,6 +745,7 @@
               <div class="metric"><span>Shared map</span><strong id="m-shared">179</strong><small>records</small></div>
               <div class="metric"><span>Freshest obs.</span><strong id="m-fresh">1s</strong><small>observation age</small></div>
             </div>
+            <p class="sr-only" id="sim-live-summary" role="status" aria-live="polite"></p>
             <div class="arch-strip" aria-label="Live distributed architecture state">
               <div class="arch-head">
                 <span class="mono">DISTRIBUTED ARCHITECTURE · LIVE STATE</span>
@@ -736,14 +753,15 @@
               </div>
               <div class="arch-grid">
                 <div class="arch-cell"><span>Responsibility</span><b id="arch-levels">drone · group · network · human</b></div>
-                <div class="arch-cell"><span>Authority</span><b id="arch-authority">MAIN · term 1 · epoch 1</b></div>
+                <div class="arch-cell"><span class="arch-term" tabindex="0" data-tip="Term and epoch are counters, not clock times. Every takeover starts a new epoch, so a command that carries an older epoch is rejected.">Authority</span><b id="arch-authority">MAIN · term 1 · epoch 1</b></div>
                 <div class="arch-cell"><span>Heartbeats</span><b id="arch-heartbeats">MAIN 0.0s · BKUP 0.0s</b></div>
-                <div class="arch-cell"><span>Lease / quorum</span><b id="arch-lease">2.5s left · 0/5 witnesses</b></div>
-                <div class="arch-cell"><span>Split-brain guard</span><b id="arch-guard">armed · epochs enforced</b></div>
-                <div class="arch-cell"><span>Three channels</span><b id="arch-channels">S 0/20ms · T 0/80ms · B 0/240ms</b></div>
+                <div class="arch-cell"><span class="arch-term" tabindex="0" data-tip="Lease: seconds the Main AI may keep acting without a fresh heartbeat. Quorum: how many independent witnesses must confirm it is alive before a backup may take over.">Lease / quorum</span><b id="arch-lease">2.5s left · 0/5 witnesses</b></div>
+                <div class="arch-cell"><span class="arch-term" tabindex="0" data-tip="Two coordinators can never lead at once. Promotion is blocked while heartbeats are ambiguous, so the fleet cannot receive two conflicting orders.">Split-brain guard</span><b id="arch-guard">armed · epochs enforced</b></div>
+                <div class="arch-cell"><span class="arch-term" tabindex="0" data-tip="S safety and control (20 ms budget), T telemetry and coordination (80 ms), B bulk data such as video (240 ms). Keeping them apart stops a large transfer from delaying a command.">Three channels</span><b id="arch-channels">S 0/20ms · T 0/80ms · B 0/240ms</b></div>
                 <div class="arch-cell"><span>Safety layer</span><b id="arch-safety">geofence · reserve 25%</b></div>
                 <div class="arch-cell"><span>Identity / privacy</span><b id="arch-trust">12/12 verified · onboard</b></div>
               </div>
+              <p class="arch-glossary">Hover or focus a label for plain-language notes on lease and quorum, epoch, the split-brain guard, witnesses and the S/T/B channels.</p>
               <div class="arch-audit"><span class="mono">TAMPER-EVIDENT AUDIT</span><span id="arch-audit">no signed events yet</span></div>
             </div>
             <div class="layer-bar" aria-label="Map layers">
@@ -762,23 +780,23 @@
             <section class="ops-panel outcomes-panel" aria-label="Run outcomes">
               <div class="ops-panel-head">
                 <h3><svg class="icon"><use href="#i-chart" /></svg>Outcomes</h3>
-                <span class="mono subtle" id="outcome-verdict">—</span>
+                <span class="mono subtle" id="outcome-verdict">run a scenario</span>
               </div>
               <dl class="outcomes-grid">
-                <div><dt>Live hazards</dt><dd id="outcome-live">—</dd></div>
-                <div><dt>Mean obs age</dt><dd id="outcome-age">—</dd></div>
-                <div><dt>Coverage gaps</dt><dd id="outcome-gaps">—</dd></div>
-                <div><dt>Observed</dt><dd id="outcome-observed">—</dd></div>
-                <div><dt>Expired</dt><dd id="outcome-expired">—</dd></div>
-                <div><dt>Stale rejected</dt><dd id="outcome-stale">—</dd></div>
-                <div><dt>Conflicts</dt><dd id="outcome-conflicts">—</dd></div>
-                <div><dt>RTL events</dt><dd id="outcome-rtl">—</dd></div>
+                <div><dt>Live hazards</dt><dd id="outcome-live">0</dd></div>
+                <div><dt>Mean obs age</dt><dd id="outcome-age">no hazards</dd></div>
+                <div><dt>Coverage gaps</dt><dd id="outcome-gaps">0</dd></div>
+                <div><dt>Observed</dt><dd id="outcome-observed">0</dd></div>
+                <div><dt>Expired</dt><dd id="outcome-expired">0</dd></div>
+                <div><dt>Stale rejected</dt><dd id="outcome-stale">0</dd></div>
+                <div><dt>Conflicts</dt><dd id="outcome-conflicts">0</dd></div>
+                <div><dt>RTL events</dt><dd id="outcome-rtl">0</dd></div>
               </dl>
-              <p class="outcomes-note" id="outcome-note">An observation ages out of live coverage once it passes the TTL.</p>
+              <p class="outcomes-note" id="outcome-note">Run a scenario to populate this panel. An observation ages out of live coverage once it passes the TTL.</p>
               <div class="scenario-check" id="scenario-check" hidden>
                 <div class="scenario-check-head">
                   <span class="run-label">Scenario check</span>
-                  <span class="mono subtle" id="scenario-check-score" aria-live="polite">—</span>
+                  <span class="mono subtle" id="scenario-check-score" aria-live="polite">not run</span>
                 </div>
                 <ul class="scenario-check-list" id="scenario-check-list"></ul>
                 <p class="scenario-check-note" id="scenario-check-note"></p>
@@ -1239,7 +1257,7 @@
         <span class="brand-copy"><strong>NEXUS AI</strong><small>Distributed drone network</small></span>
       </a>
       <p>A distributed intelligent drone network for civilian monitoring, search and rescue, and disaster response. Designed to keep working when individual devices or links do not.</p>
-      <span class="footer-version">Concept document · v6.20.0 · interactive edition</span>
+      <span class="footer-version">Concept document · v6.21.0 · interactive edition</span>
     </div>
     <div class="footer-col">
       <h3>Proposal</h3>
@@ -1265,7 +1283,7 @@
   </div>
   <div class="container footer-bottom">
     <span>© 2026 NEXUS AI concept · All telemetry on this page is simulated.</span>
-    <span>No trackers. No external data collection. <a href="#top">Back to top <svg class="icon"><use href="#i-arrow-up-right" /></svg></a></span>
+    <span>No trackers, no analytics, no cookies. The offline assistant makes no network requests; a connected model only receives what you send it. <a href="#top">Back to top <svg class="icon"><use href="#i-arrow-up-right" /></svg></a></span>
   </div>
 </footer>
 

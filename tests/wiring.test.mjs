@@ -52,6 +52,25 @@ test("no external runtime scripts or stylesheets", () => {
   assert.equal(/@import\s+url\(https?:/i.test(css), false, "styles.css imports a remote stylesheet");
 });
 
+test("UX pass: simple view, tooltips, touch lock and honest privacy copy", () => {
+  for (const id of [
+    "ops-advanced", "ops-lowpower", "canvas-lock", "canvas-unlock",
+    "sim-live-summary", "run-param", "ai-key-warning"
+  ]) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  assert.match(css, /body:not\(\.is-advanced\) \.arch-strip/);
+  assert.match(css, /\.canvas-lock/);
+  assert.match(css, /\.ai-key-warning/);
+  assert.match(css, /\.arch-term/);
+  assert.match(js, /function setAdvanced\(/);
+  assert.match(js, /function setLowPower\(/);
+  assert.match(js, /setupCanvasLock/);
+  assert.match(js, /updateLiveSummary/);
+  assert.match(html, /Copy run link/);
+  assert.match(html, /Security/);
+  assert.match(js, /sessionStorage/);
+});
 test("AI assistant console is wired to the live fleet", () => {
   for (const id of [
     "ai-console", "ai-console-tag", "ai-order-form", "ai-order", "ai-order-send",

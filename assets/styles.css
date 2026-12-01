@@ -3760,3 +3760,142 @@ body.focus-mode .canvas-wrap { height: calc(100vh - 260px); min-height: 420px; }
   table { break-inside: auto; }
   tr { break-inside: avoid; }
 }
+
+/* ============================================================
+   UX pass — simple view, plain-language tooltips, touch lock
+   ============================================================ */
+
+/* Simple view is the default: the live stage keeps the screen while the
+   distributed-architecture readout and 60-second history wait behind the
+   Advanced toggle. */
+body:not(.is-advanced) .arch-strip,
+body:not(.is-advanced) .telemetry-panel { display: none; }
+body.is-advanced #ops-advanced,
+body.is-low-power #ops-lowpower {
+  border-color: rgba(34, 211, 238, 0.5);
+  background: rgba(34, 211, 238, 0.12);
+  color: var(--cyan-2);
+}
+
+/* Plain-language tooltips on the architecture labels: hover or keyboard focus. */
+.arch-term {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px dotted rgba(124, 152, 172, 0.55);
+  cursor: help;
+}
+.arch-term::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 7px);
+  z-index: 30;
+  width: max-content;
+  max-width: min(280px, 64vw);
+  padding: 8px 10px;
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  border-radius: 7px;
+  background: rgba(4, 12, 20, 0.97);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  color: var(--ink-2);
+  font-family: var(--font-body, system-ui, sans-serif);
+  font-size: 0.68rem;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(3px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  pointer-events: none;
+}
+.arch-term:hover::after,
+.arch-term:focus-visible::after { opacity: 1; visibility: visible; transform: translateY(0); }
+.arch-term:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.arch-strip, .arch-grid, .arch-cell { overflow: visible; }
+.arch-glossary {
+  margin: 6px 0 0;
+  color: var(--faint);
+  font-size: 0.58rem;
+  line-height: 1.5;
+}
+
+/* The URL time parameter is shown next to the timeline it controls. */
+.run-param {
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* The assistant can leave the page; say so next to the field that enables it. */
+.ai-key-warning {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  border-left-width: 3px;
+  border-radius: 6px;
+  background: rgba(251, 191, 36, 0.07);
+  color: var(--ink-2);
+  font-size: 0.66rem;
+  line-height: 1.55;
+}
+
+/* Touch: the 3D canvas only takes over gestures after an explicit tap, so a
+   swipe over it still scrolls the page. */
+.canvas-lock {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: linear-gradient(180deg, rgba(5, 11, 19, 0.35), rgba(5, 11, 19, 0.72));
+  touch-action: pan-y;
+}
+.canvas-lock[hidden] { display: none; }
+.canvas-lock-button {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 14px 18px;
+  border: 1px solid rgba(34, 211, 238, 0.4);
+  border-radius: 10px;
+  background: rgba(6, 18, 30, 0.94);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+.canvas-lock-button .icon { width: 20px; height: 20px; color: var(--cyan); }
+.canvas-lock-button small {
+  max-width: 250px;
+  color: var(--muted);
+  font-size: 0.64rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.canvas-lock-button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .canvas-lock { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arch-term::after { transition: none; transform: none; }
+}
+/* Freshness is never colour-only: live is a filled disc, delayed a squared
+   chip, stale a hollow ring. Labels sit beside them everywhere. */
+.fresh-dot.delayed, .legend-dot.delayed { border-radius: 1px; }
+.fresh-dot.stale, .legend-dot.stale {
+  background: transparent;
+  border: 1.5px solid var(--red);
+  box-shadow: none;
+}

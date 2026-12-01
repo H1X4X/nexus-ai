@@ -961,6 +961,9 @@
     historyAcc: 0,
     historyPackets: 0,
     focus: false,
+    advanced: false,
+    lowPower: false,
+    canvasUnlocked: false,
     stageOnScreen: true,
     uiClock: 0,
     step: 0,
@@ -1529,6 +1532,12 @@
     aiClear: $("#ai-clear"),
     aiSettingsStatus: $("#ai-settings-status"),
     runCopy: $("#run-copy"),
+    runParam: $("#run-param"),
+    opsAdvanced: $("#ops-advanced"),
+    opsLowPower: $("#ops-lowpower"),
+    canvasLock: $("#canvas-lock"),
+    canvasUnlock: $("#canvas-unlock"),
+    simLiveSummary: $("#sim-live-summary"),
     runExport: $("#run-export"),
     runCsv: $("#run-csv"),
     mapOptions: $("#map-options"),
@@ -2710,7 +2719,7 @@
     const coverageTone = o.gaps === 0 ? "" : o.coverage >= 0.75 ? "warn" : "bad";
     el.outcomeLive.textContent = o.live + "/" + o.hazards;
     el.outcomeLive.className = coverageTone;
-    el.outcomeAge.textContent = o.hazards ? o.meanAge.toFixed(1) + "s" : "—";
+    el.outcomeAge.textContent = o.hazards ? o.meanAge.toFixed(1) + "s" : "no hazards";
     el.outcomeAge.className = o.meanAge > 8 ? "warn" : "";
     el.outcomeGaps.textContent = String(o.gaps);
     el.outcomeGaps.className = coverageTone;
@@ -2745,8 +2754,43 @@
       el.outcomeNote.textContent = o.hazards
         ? o.live + " live · " + o.stale + " stale · " + o.lost + " lost · " + o.gaps +
           " gap" + (o.gaps === 1 ? "" : "s") + " to re-observe"
-        : "No hazards on this map yet.";
+        : "Run a scenario to populate this panel — no hazards on this map yet.";
     }
+  }
+
+  let liveSummaryText = "";
+  let liveSummaryAt = 0;
+  // One spoken sentence for assistive tech. Only meaningful changes are
+  // announced, and never faster than every four seconds.
+  function updateLiveSummary() {
+    if (!el.simLiveSummary) return;
+    const parts = [];
+    if (!state.main.active) {
+      parts.push(state.acting === "BKUP"
+        ? "Main AI failed, Backup took over"
+        : state.handoverTimer > 0
+          ? "Main AI failed, health check before Backup takes over"
+          : "Main AI failed, no coordinator");
+    } else if (state.handoverTimer > 0) {
+      parts.push("Coordinator handover in progress");
+    }
+    if (!state.backup.active) parts.push("Backup AI offline");
+    if (state.groups.length) {
+      parts.push(state.groups.length + " local group" + (state.groups.length === 1 ? "" : "s") + " running without the Main AI");
+    }
+    parts.push(state.connectedCount + "/" + CFG.count + " drones connected");
+    if (state.failedDrones.length) {
+      parts.push(state.failedDrones.length + " drone" + (state.failedDrones.length === 1 ? "" : "s") + " down");
+    }
+    if (state.interference) parts.push("interference zone active");
+    if (state.storm) parts.push("storm partition active");
+    const text = parts.join(", ") + ".";
+    const now = performance.now();
+    if (text === liveSummaryText) return;
+    if (liveSummaryText && now - liveSummaryAt < 4000) return;
+    liveSummaryText = text;
+    liveSummaryAt = now;
+    el.simLiveSummary.textContent = text;
   }
 
   function updateUI(force) {
@@ -2791,6 +2835,7 @@
       coordLabel === "Nominal" ? "ok" : coordLabel === "Partitioned" ? "bad" : "warn";
     setTag(el.coordStatus, coordLabel, coordTone);
     updateArchitecturePanel();
+    updateLiveSummary();
 
     el.mainCoord.classList.toggle("is-failing", !state.main.active);
     el.mainCoord.classList.toggle("is-acting", state.acting === "MAIN");
@@ -3075,6 +3120,11 @@
       const shown = state.scrubbing ? Number(el.runScrub.value) : state.step;
       el.runScrubTime.textContent = fmtClock(shown * stepSize);
     }
+    // Name the URL parameter this timeline writes, so a shared link makes sense.
+    if (el.runParam) {
+      const seconds = Math.round(state.step * stepSize * 10) / 10;
+      el.runParam.textContent = "?t=" + seconds.toFixed(1) + "s";
+    }
   }
 
   // Rebuild the run at `target` fixed steps from T+00:00. Replay rather than
@@ -3206,7 +3256,7 @@
     }
     toast(
       copied
-        ? "Run link copied — seed " + state.seed + " · " + scenarioLabel() + "."
+        ? "Run link copied — seed " + state.seed + " · " + scenarioLabel() + " · opens at " + fmtClock(state.time) + "."
         : "Copy blocked by the browser. The run URL is in the address bar.",
       copied ? "ok" : "warn"
     );
@@ -9425,6 +9475,78 @@
      Page interactions
      ============================================================ */
 
+  // Simple view is the default; the deeper readouts stay one click away.
+  function setAdvanced(on) {
+    state.advanced = !!on;
+    document.body.classList.toggle("is-advanced", state.advanced);
+    if (el.opsAdvanced) el.opsAdvanced.setAttribute("aria-pressed", String(state.advanced));
+    if (state.advanced) requestAnimationFrame(drawTelemetryChart);
+  }
+
+  function syncLayerInputs() {
+    $$('.layer-toggle input[data-layer]').forEach((input) => {
+      input.checked = !!state.layers[input.dataset.layer];
+    });
+  }
+
+  let layerSnapshot = null;
+  // Low power trims decoration, not the simulation: decorative layers go dark
+  // and the renderer drops to one device pixel per CSS pixel.
+  function setLowPower(on) {
+    state.lowPower = !!on;
+    document.body.classList.toggle("is-low-power", state.lowPower);
+    if (el.opsLowPower) el.opsLowPower.setAttribute("aria-pressed", String(state.lowPower));
+    if (state.lowPower) {
+      layerSnapshot = Object.assign({}, state.layers);
+      state.layers.packets = false;
+      state.layers.coverage = false;
+      state.layers.observations = false;
+    } else if (layerSnapshot) {
+      Object.assign(state.layers, layerSnapshot);
+      layerSnapshot = null;
+    }
+    syncLayerInputs();
+    const renderer = state.three && state.three.renderer;
+    if (renderer && renderer.setPixelRatio) {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, state.lowPower ? 1 : 2));
+    }
+    toast(
+      state.lowPower ? "Low-power mode — fewer effects, lower resolution." : "Full detail restored.",
+      ""
+    );
+  }
+
+  function bindDisplayModes() {
+    if (el.opsAdvanced) el.opsAdvanced.addEventListener("click", () => setAdvanced(!state.advanced));
+    if (el.opsLowPower) el.opsLowPower.addEventListener("click", () => setLowPower(!state.lowPower));
+  }
+
+  // Touch screens get a one-tap lock: the page scrolls normally over the stage
+  // until the visitor asks the canvas to take gestures.
+  function setupCanvasLock() {
+    if (!el.canvasLock || !el.canvasUnlock) return;
+    const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    if (!coarse) {
+      el.canvasLock.hidden = true;
+      state.canvasUnlocked = true;
+      return;
+    }
+    el.canvasLock.hidden = false;
+    state.canvasUnlocked = false;
+    el.canvasUnlock.addEventListener("click", () => {
+      el.canvasLock.hidden = true;
+      state.canvasUnlocked = true;
+      toast("3D view unlocked — drag to orbit, pinch to zoom.", "");
+    });
+  }
+
+  function simulatorInView() {
+    const sim = $("#simulator");
+    if (!sim) return false;
+    const r = sim.getBoundingClientRect();
+    return r.top < window.innerHeight && r.bottom > 0;
+  }
+
   function scrollToSim() {
     const sim = $("#simulator");
     if (sim) sim.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
@@ -9516,12 +9638,20 @@
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closeMenu();
+      if (e.key !== "Escape") return;
+      const target = e.target;
+      const typing = target && (target.isContentEditable ||
+        (target.closest && target.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']")));
+      if (!typing) closeMenu();
     });
   }
 
   function setupReveal() {
     document.documentElement.classList.add("js-anim");
+    // SMIL packets are decorative motion; a reduced-motion visitor gets the static frame.
+    if (reducedMotion && document.querySelectorAll) {
+      document.querySelectorAll("animateMotion").forEach((node) => node.remove());
+    }
     const nodes = $$(".reveal");
     if (!nodes.length) return;
     if (!("IntersectionObserver" in window) || reducedMotion) {
@@ -9675,10 +9805,10 @@
     function loadAiSettings() {
       let provider = "";
       try {
-        provider = localStorage.getItem("nexus.ai.provider") || "";
-        state.aiKey = localStorage.getItem("nexus.ai.key") || "";
-        state.aiModel = localStorage.getItem("nexus.ai.model") || "";
-        state.aiEndpoint = localStorage.getItem("nexus.ai.endpoint") || "";
+        provider = sessionStorage.getItem("nexus.ai.provider") || "";
+        state.aiKey = sessionStorage.getItem("nexus.ai.key") || "";
+        state.aiModel = sessionStorage.getItem("nexus.ai.model") || "";
+        state.aiEndpoint = sessionStorage.getItem("nexus.ai.endpoint") || "";
       } catch (e) { /* storage may be unavailable */ }
       if (!provider) {
         if (!state.aiKey) provider = "local";
@@ -9725,10 +9855,10 @@
         state.aiEndpoint = "";
       }
       try {
-        localStorage.setItem("nexus.ai.provider", state.aiProvider);
-        localStorage.setItem("nexus.ai.key", state.aiKey);
-        localStorage.setItem("nexus.ai.model", state.aiModel);
-        localStorage.setItem("nexus.ai.endpoint", state.aiEndpoint);
+        sessionStorage.setItem("nexus.ai.provider", state.aiProvider);
+        sessionStorage.setItem("nexus.ai.key", state.aiKey);
+        sessionStorage.setItem("nexus.ai.model", state.aiModel);
+        sessionStorage.setItem("nexus.ai.endpoint", state.aiEndpoint);
       } catch (e) { /* ignore */ }
       updateAiStatus();
       if (aiConfigured()) {
@@ -9748,10 +9878,10 @@
       state.aiModel = "";
       state.aiEndpoint = "";
       try {
-        localStorage.removeItem("nexus.ai.provider");
-        localStorage.removeItem("nexus.ai.key");
-        localStorage.removeItem("nexus.ai.model");
-        localStorage.removeItem("nexus.ai.endpoint");
+        sessionStorage.removeItem("nexus.ai.provider");
+        sessionStorage.removeItem("nexus.ai.key");
+        sessionStorage.removeItem("nexus.ai.model");
+        sessionStorage.removeItem("nexus.ai.endpoint");
       } catch (e) { /* ignore */ }
       if (el.aiProviderSelect) el.aiProviderSelect.value = "local";
       if (el.aiKeyInput) el.aiKeyInput.value = "";
@@ -9863,9 +9993,13 @@
       }
     });
 
+    // Global shortcuts stay off while the visitor is typing, using a modifier,
+    // or when a widget already handled the key.
+    const isTypingTarget = (target) => !!(target && (target.isContentEditable ||
+      (target.closest && target.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']"))));
     document.addEventListener("keydown", (e) => {
-      const tag = (e.target.tagName || "").toLowerCase();
-      if (tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable) return;
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isTypingTarget(e.target)) return;
       // Let focused buttons and links handle Space themselves.
       if (e.code === "Space" && e.target.closest && e.target.closest("button, a, [role='button']")) return;
       if (e.code === "Space") {
@@ -9882,23 +10016,15 @@
       } else if (e.key === "1" || e.key === "2" || e.key === "3" || e.key === "4") {
         const names = ["overview", "top", "front", "orbit"];
         setCamera(names[Number(e.key) - 1]);
+      } else if (e.key === "t" || e.key === "T") {
+        if (!simulatorInView()) return;
+        e.preventDefault();
+        if (state.selected && state.selected.charAt(0) === "D") armTask(state.selected);
+        else toast("Select an aircraft first, then press T to task it.", "warn");
       } else if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "+" || e.key === "=" || e.key === "-" || e.key === "_" || e.key === "0") {
         // Keyboard camera: only steer while the simulator is on screen so
         // proposal scrolling keeps working elsewhere on the page.
-        const sim = $("#simulator");
-        let inView = false;
-        if (sim) {
-          const r = sim.getBoundingClientRect();
-          inView = r.top < window.innerHeight && r.bottom > 0;
-        }
-        if (!inView) return;
-        if (state.view !== "command") return;
-        if (e.key === "t" || e.key === "T") {
-          e.preventDefault();
-          if (state.selected && state.selected.charAt(0) === "D") armTask(state.selected);
-          else toast("Select an aircraft first, then press T to task it.", "warn");
-          return;
-        }
+        if (!simulatorInView() || state.view !== "command") return;
         e.preventDefault();
         cancelAuto();
         if (e.key === "ArrowLeft") orbitCamera(-14, 0);
@@ -9919,6 +10045,8 @@
       }
     });
 
+    bindDisplayModes();
+    setupCanvasLock();
     bindCanvasInput();
     setupLayerTabs();
     setupNav();

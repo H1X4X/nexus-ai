@@ -4,6 +4,40 @@ This document records the v2 upgrade applied to the original single-page prototy
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
 
+## v6.21.0 – a calmer, more honest interface
+
+The simulator worked, but its default view showed every diagnostic at once and
+some of its wording overstated privacy. This release is a UX and accessibility
+pass; the simulation, seeds, scenarios and drone-system API are unchanged.
+
+- **Simple view by default** – the distributed-architecture strip and the
+  telemetry history now sit behind an **Advanced** toggle in the live-ops
+  toolbar, so the default stage shows the map, meters and outcomes only.
+- **Plain-language tooltips** – lease and quorum, epoch, the split-brain guard,
+  witnesses and the S/T/B channels are explained on hover or keyboard focus,
+  with a one-line glossary under the strip.
+- **Honest privacy copy** – the "no data leaves the page" claims now hold only
+  for **Local (offline)** mode. A warning beside the API key field says a
+  connected model receives messages and a fleet snapshot, and the key is kept in
+  `sessionStorage` so it disappears with the tab instead of persisting.
+- **Shortcuts yield to typing** – global keys (Space, R, F, T, 1–4, 0, +/−,
+  arrows, Escape) are ignored while an input, textarea, select or contenteditable
+  element has focus, and while a modifier is held. The documented `T` task
+  shortcut also works again.
+- **Clear empty states** – the outcomes panel shows "run a scenario" and
+  "no hazards" instead of bare em-dashes.
+- **One navigation list** – Security appears in the desktop nav, matching the
+  mobile nav and footer.
+- **Accessibility** – a polite live region narrates network state ("Main AI
+  failed, Backup took over, 11/12 connected"); live, delayed and stale markers
+  differ in shape as well as colour; reduced-motion also removes the decorative
+  SMIL packet animations.
+- **Touch and battery** – a "tap to interact" lock keeps the 3D canvas from
+  hijacking page scroll on touch screens, and a low-power toggle drops the
+  decorative layers and render resolution.
+- **Clearer links** – the `t` URL parameter is labelled beside the timeline, and
+  "Copy run link" says what it captures.
+
 ## v6.20.0 – a real conversation, with drone orders inside it
 
 v6.19 could turn one plain-language order into a drone task. This release makes the assistant a conversation: it keeps context across turns, answers questions about the live simulation, and can carry several actions in a single reply while still tasking the real fleet.
