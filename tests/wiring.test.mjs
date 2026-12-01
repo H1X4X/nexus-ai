@@ -52,6 +52,21 @@ test("no external runtime scripts or stylesheets", () => {
   assert.equal(/@import\s+url\(https?:/i.test(css), false, "styles.css imports a remote stylesheet");
 });
 
+test("AI assistant console is wired to the live fleet", () => {
+  for (const id of [
+    "ai-console", "ai-console-tag", "ai-order-form", "ai-order", "ai-order-send",
+    "ai-order-reply", "ai-settings", "ai-key", "ai-model", "ai-endpoint",
+    "ai-save", "ai-clear", "ai-settings-status"
+  ]) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  assert.match(html, /AI ASSISTANT/);
+  assert.match(js, /function runOrderAI/);
+  assert.match(js, /function dispatchParsedOrder/);
+  assert.match(js, /droneSystem\.dispatchTo/);
+  assert.match(js, /AI assistant/);
+});
+
 test("every #id selector used by app.js exists in index.html", () => {
   const ids = new Set(Array.from(js.matchAll(/\$\("#([A-Za-z0-9_-]+)"\)/g), (m) => m[1]));
   assert.ok(ids.size > 20, "expected the app to reference many DOM ids");

@@ -110,7 +110,7 @@
     return state || {};
   }
 
-  /* ---------------- Mission AI: plain-language orders ----------------
+  /* ---------------- AI assistant: plain-language orders ----------------
      A small, deterministic intent parser for the command console. It is
      deliberately rule-based: no network, no model files and no randomness, so
      the same order parses the same way in the browser and in the tests. It
@@ -166,7 +166,7 @@
   function splitOrderSteps(normalized) {
     return normalized
       .split(/\s*(?:,|;)?\s*(?:and\s+)?(?:then|after that|followed by)\s+/)
-      .map((step) => step.replace(/\s+and$/, "").trim())
+      .map((step) => step.trim())
       .filter(Boolean);
   }
 
@@ -194,6 +194,7 @@
     if (has(/\b(help|commands?|what can you do|examples?)\b/)) intent = "help";
     else if (has(/\b(recall|rtl|come home|return home|return to base)\b/)) intent = "recall";
     else if (has(/\b(resume|return to (?:its|their) route|cancel (?:the )?task|abort(?: the)? task)\b/)) intent = "resume";
+    else if (has(/\b(status|fleet health|how is the fleet|what is the fleet doing|battery status)\b/)) intent = "status";
 
     const counted = text.match(
       new RegExp("\\b(\\d{1,2}|" + ORDER_NUMBER_WORDS + ")\\s+(?:of\\s+)?(?:the\\s+)?(?:drones?|aircraft|units?|uavs?)\\b")
@@ -224,13 +225,14 @@
     if (!intent) intent = step.target || has(ORDER_SCAN_WORDS) ? "scan" : "unknown";
     step.intent = intent;
 
-    if (intent === "help" || intent === "recall" || intent === "resume") {
+    if (intent === "help" || intent === "status" || intent === "recall" || intent === "resume") {
       step.ok = true;
       if (intent === "recall") step.summary = "Recall · whole fleet";
       else if (intent === "resume") step.summary = "Resume routes · tasked aircraft";
+      else if (intent === "status") step.summary = "Fleet status · live simulation";
       return step;
     }
-    if (intent !== "scan") {
+    if (intent === "unknown") {
       step.note = "No order recognised. Name a hazard, a compass sector, or ask for help.";
       return step;
     }

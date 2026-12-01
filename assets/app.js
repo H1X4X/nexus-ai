@@ -975,6 +975,10 @@
     startAt: 0,
     scenarioResult: null,
     orderRun: null,
+    aiKey: "",
+    aiModel: "gpt-4o-mini",
+    aiEndpoint: "https://api.openai.com/v1/chat/completions",
+    aiBusy: false,
     view: "command",
     layers: {
       links: true,
@@ -1510,6 +1514,14 @@
     aiOrderInput: $("#ai-order"),
     aiOrderChips: $("#ai-order-chips"),
     aiOrderReply: $("#ai-order-reply"),
+    aiConsoleTag: $("#ai-console-tag"),
+    aiSettings: $("#ai-settings"),
+    aiKeyInput: $("#ai-key"),
+    aiModelInput: $("#ai-model"),
+    aiEndpointInput: $("#ai-endpoint"),
+    aiSave: $("#ai-save"),
+    aiClear: $("#ai-clear"),
+    aiSettingsStatus: $("#ai-settings-status"),
     runCopy: $("#run-copy"),
     runExport: $("#run-export"),
     runCsv: $("#run-csv"),
@@ -7242,7 +7254,7 @@
     updateUI(true);
   }
 
-  /* ---------------- mission AI console ----------------
+  /* ---------------- AI assistant console ----------------
      The order parser is rule-based and runs inside this page, so an order is
      as reproducible as a click: each dispatched aircraft is recorded on the
      run tape at the step the order was issued, and replay rebuilds it. */
@@ -7255,9 +7267,10 @@
     [-1, 0], [-0.5, -0.87], [0.5, -0.87], [0, 1]
   ];
   const ORDER_HELP =
-    "Orders I understand: “scan the fire”, “inspect survivor 1”, “scan the north-east sector”, " +
-    "“scan the whole area”, “recall the fleet”, “resume routes”. Chain steps with “then”: " +
-    "“scan the fire then resume routes”. Parsing runs locally — no data leaves the page.";
+    "Assistant orders I understand: “scan the fire”, “inspect survivor 1”, “scan the north-east sector”, " +
+    "“scan the whole area”, “fleet status”, “recall the fleet”, “resume routes”. Chain steps with “then”: " +
+    "“scan the fire then resume routes”. The assistant tasks real drones in this simulation; parsing runs " +
+    "locally unless you connect a hosted model.";
   // A chained step waits this long for its aircraft to report completion before
   // moving on anyway, so one stuck aircraft cannot stall the rest of the order.
   const ORDER_STEP_TIMEOUT = 75;
@@ -7276,6 +7289,7 @@
     }));
     chips.push({ label: "North-east sweep", order: "scan the north-east sector with three drones" });
     chips.push({ label: "Fire → resume", order: "scan the fire then resume routes" });
+    chips.push({ label: "Fleet status", order: "fleet status" });
     chips.push({ label: "Recall fleet", order: "recall the fleet" });
     el.aiOrderChips.innerHTML = chips.map((c) =>
       '<button type="button" class="ai-order-chip" data-order="' +
@@ -7284,7 +7298,11 @@
   }
 
   function stepLabel(step) {
-    return step.intent === "scan" ? step.label : step.intent;
+    if (step.intent === "scan") return step.label;
+    if (step.intent === "status") return "fleet status";
+    if (step.intent === "resume") return "resume routes";
+    if (step.intent === "recall") return "recall the fleet";
+    return step.intent;
   }
 
   // Runs one parsed step and returns the aircraft it assigned (none for
@@ -7292,9 +7310,23 @@
   function executeOrderStep(step, index, total) {
     const tag = total > 1 ? "step " + (index + 1) + "/" + total + " · " : "";
 
+    if (step.intent === "status") {
+      const active = state.drones.filter((d) => !d.failed);
+      const tasked = active.filter((d) => d.operatorTask && !d.operatorTask.done).length;
+      const low = active.filter((d) => d.battery <= state.safety.reserve).length;
+      const map = currentMap();
+      const situation = SITUATIONS[state.situation];
+      const reply =
+        state.connectedCount + "/" + CFG.count + " drones linked · " +
+        tasked + " tasked · " + low + " low battery · " +
+        map.label + " / " + (situation ? situation.label : state.situation);
+      logEvent("AI assistant · " + tag + "fleet status — " + state.connectedCount + "/" + CFG.count + " linked", "");
+      return { ids: [], reply };
+    }
+
     if (step.intent === "recall") {
       runAction("recall");
-      logEvent("Mission AI · " + tag + "recall — fleet returning to the outposts", "warn");
+      logEvent("AI assistant · " + tag + "recall — fleet returning to the outposts", "warn");
       return { ids: [], reply: "The fleet is returning to the outposts." };
     }
 
@@ -7308,12 +7340,8 @@
         };
       }
       for (const d of tasked) resumeRoute(d.id);
-      logEvent("Mission AI · " + tag + "resume — " + tasked.length + " aircraft back on their lanes", "ok");
+      logEvent("AI assistant · " + tag + "resume — " + tasked.length + " aircraft back on their lanes", "ok");
       return { ids: [], reply: tasked.length + " aircraft are back on their lanes." };
-    }
-
-    if (!step.target) {
-      return { ids: [], reply: "That step needs a place to scan — name a hazard, sector or area.", warn: true };
     }
 
     const target = step.target;
@@ -7343,8 +7371,8 @@
       assigned.push(picks[i].id);
     }
     state.selected = assigned[0];
-    logEvent("Mission AI · " + tag + step.summary + " → " + assigned.join(", "), "ok");
-    toast("Mission AI: " + assigned.length + " aircraft tasked to " + step.label + ".", "ok");
+    logEvent("AI assistant · " + tag + step.summary + " → " + assigned.join(", "), "ok");
+    toast("AI assistant → " + assigned.join(", ") + " tasked to " + step.label + ".", "ok");
     return {
       ids: assigned,
       reply: "Dispatched " + assigned.join(", ") + " to " + step.label +
@@ -7358,18 +7386,16 @@
   function advanceOrder() {
     const run = state.orderRun;
     if (!run || state.replaying || state.seeking || state.applyingTape) return;
-    const waiting = run.awaiting
-      .map((id) => state.drones.find((d) => d.id === id))
-      .filter(Boolean);
-    const settled = waiting.every((d) =>
-      d.failed || !d.trusted || !d.operatorTask || d.operatorTask.done
-    );
+    const settled = run.awaiting.every((id) => {
+      const d = state.drones.find((dr) => dr.id === id);
+      return !d || d.failed || !d.trusted || !d.operatorTask || d.operatorTask.done;
+    });
     if (!settled && state.time - run.since < ORDER_STEP_TIMEOUT) return;
 
     run.index++;
     if (run.index >= run.steps.length) {
       state.orderRun = null;
-      logEvent("Mission AI · chain complete — " + run.steps.length + " steps", "ok");
+      logEvent("AI assistant · chain complete — " + run.steps.length + " steps", "ok");
       setOrderReply("Chain complete · " + run.steps.length + "/" + run.steps.length + " steps. “" + run.raw + "”", "ok");
       return;
     }
@@ -7381,42 +7407,175 @@
     setOrderReply("Step " + (run.index + 1) + "/" + run.steps.length + " · " + stepLabel(step) + ". " + result.reply, "ok");
   }
 
-  function runOrder(text) {
-    const raw = String(text == null ? "" : text).trim();
-    if (!raw) {
-      setOrderReply("Type an order first — for example “scan the fire with two drones”.", "warn");
-      return null;
-    }
-    const order = DroneSystemApi.parseOrder(raw, { features: state.features, halfExtent: WORLD.halfExtent });
+  function dispatchParsedOrder(order, raw, sourceLabel, tone) {
+    const label = sourceLabel || "AI assistant";
     if (order.steps.some((step) => step.intent === "help")) {
       setOrderReply(ORDER_HELP, "");
       return order;
     }
     if (!order.ok) {
-      setOrderReply("Parsed “" + raw + "” → " + (order.note || "no usable target."), "warn");
+      setOrderReply(label + " could not use “" + raw + "” → " + (order.note || "no usable target."), tone || "warn");
       return order;
     }
 
     // A new order replaces any chain still in progress.
     state.orderRun = null;
-    auditEvent("MISSION-AI", "order", raw.slice(0, 90) + " → " + order.summary);
+    auditEvent("ASSISTANT", "order", raw.slice(0, 90) + " → " + order.summary);
     const steps = order.steps.length ? order.steps : [order];
     const first = executeOrderStep(steps[0], 0, steps.length);
 
     if (steps.length === 1) {
-      setOrderReply("Parsed “" + raw + "” → " + order.summary + ". " + first.reply, first.warn ? "warn" : "ok");
+      setOrderReply(label + " “" + raw + "” → " + order.summary + ". " + first.reply, tone || (first.warn ? "warn" : "ok"));
       updateUI(true);
       return order;
     }
 
     state.orderRun = { raw, steps, index: 0, awaiting: first.ids, since: state.time };
     setOrderReply(
-      "Order “" + raw + "” → " + steps.length + " steps: " + steps.map(stepLabel).join(" → ") +
+      label + " order “" + raw + "” → " + steps.length + " steps: " + steps.map(stepLabel).join(" → ") +
       ". Step 1/" + steps.length + ": " + first.reply,
-      first.warn ? "warn" : "ok"
+      tone || (first.warn ? "warn" : "ok")
     );
     updateUI(true);
     return order;
+  }
+
+  function buildAiSystemPrompt() {
+    const features = state.features.map((f) => ({ id: f.id, label: f.label, x: Math.round(f.x * 10) / 10, z: Math.round(f.z * 10) / 10 })).slice(0, 12);
+    const half = WORLD.halfExtent;
+    const spread = Math.round(half * 0.58 * 10) / 10;
+    return (
+      "You are the AI assistant for a live drone simulation. Convert the operator's plain-language request " +
+      "into a JSON object that gives orders to the real drones in the simulation.\n" +
+      "Output ONLY valid JSON, no prose. Schema:\n" +
+      "{ \"ok\": boolean, \"note\": string (only if ok is false), \"steps\": [ {\"intent\": \"scan\"|\"status\"|\"recall\"|\"resume\"|\"help\", \"label\": string, \"featureId\": string|null, \"target\": {\"x\":number,\"z\":number}|null, \"count\": number, \"wide\": boolean } ] }\n" +
+      "Rules:\n" +
+      "- scan: send drones to inspect a named feature, a compass sector, the whole area, or the centre.\n" +
+      "- status: report the live fleet state without tasking any aircraft.\n" +
+      "- recall: whole fleet returns to base. resume: tasked aircraft rejoin their lanes.\n" +
+      "- featureId must be one of the listed feature ids when naming a feature; else null.\n" +
+      "- Compass sectors in world axes: north=-Z, east=+X, spread=" + spread + ". north-east target {x:" + spread + ",z:-" + spread + "}.\n" +
+      "- count: 1-8 aircraft (default 2 for a feature, 3 for a sector, 4 for whole area).\n" +
+      "- wide=true only for whole-area sweeps.\n" +
+      "- Chain multiple intents with \"then\" into multiple steps in order.\n" +
+      "- If you cannot understand the order, set ok=false and explain in note.\n" +
+      "Features: " + JSON.stringify(features) + "\n" +
+      "Half-extent (arena radius): " + half + "."
+    );
+  }
+
+  function normalizeAiStep(s, features, halfExtent) {
+    const step = {
+      ok: true, intent: String(s && s.intent || "unknown").toLowerCase(), count: 0,
+      target: null, wide: !!(s && s.wide), featureId: (s && s.featureId) || null,
+      label: (s && s.label) || "", summary: (s && s.summary) || "", note: (s && s.note) || ""
+    };
+    if (step.intent === "help" || step.intent === "status" || step.intent === "recall" || step.intent === "resume") {
+      step.ok = true;
+      if (step.intent === "recall") step.summary = "Recall · whole fleet";
+      else if (step.intent === "resume") step.summary = "Resume routes · tasked aircraft";
+      else if (step.intent === "status") step.summary = "Fleet status · live simulation";
+      return step;
+    }
+    if (step.intent !== "scan") {
+      step.ok = false;
+      step.note = step.note || "No order recognised. Name a hazard, a compass sector, or ask for help.";
+      return step;
+    }
+    // Resolve feature by id or label.
+    let feature = null;
+    if (step.featureId) feature = features.find((f) => f.id === step.featureId) || null;
+    if (!feature && step.label) feature = features.find((f) => String(f.label).toLowerCase() === step.label.toLowerCase()) || null;
+    if (feature) {
+      step.featureId = feature.id || null;
+      step.label = feature.label || feature.id || step.label || "feature";
+      step.target = { x: Number(feature.x) || 0, z: Number(feature.z) || 0 };
+    } else if (s && s.target && typeof s.target.x === "number" && typeof s.target.z === "number") {
+      step.target = { x: s.target.x, z: s.target.z };
+      if (!step.label) step.label = "target";
+    }
+    if (!step.target) {
+      step.label = step.label || "centre sector";
+      step.target = { x: 0, z: 0 };
+    }
+    const requested = Number(s && s.count) || 0;
+    step.count = clamp(Math.round(requested || (step.wide ? 4 : step.featureId ? 2 : 3)), 1, 8);
+    step.summary = "Scan · " + step.label + " · " + step.count + " aircraft";
+    step.ok = true;
+    return step;
+  }
+
+  function extractJson(text) {
+    const t = String(text || "").trim();
+    const fenced = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fenced) return fenced[1].trim();
+    const start = t.indexOf("{");
+    const end = t.lastIndexOf("}");
+    if (start >= 0 && end > start) return t.slice(start, end + 1);
+    return t;
+  }
+
+  async function runOrderAI(raw) {
+    state.aiBusy = true;
+    setOrderReply("AI assistant is working out the drone order…", "");
+    try {
+      const response = await fetch(state.aiEndpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + state.aiKey },
+        body: JSON.stringify({
+          model: state.aiModel,
+          temperature: 0,
+          messages: [
+            { role: "system", content: buildAiSystemPrompt() },
+            { role: "user", content: raw }
+          ]
+        })
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const data = await response.json();
+      const content = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "";
+      if (!content) throw new Error("empty response");
+      const parsed = JSON.parse(extractJson(content));
+      const features = state.features;
+      const halfExtent = WORLD.halfExtent;
+      const steps = Array.isArray(parsed.steps) ? parsed.steps.map((s) => normalizeAiStep(s, features, halfExtent)) : [];
+      if (!steps.length) throw new Error("no steps returned");
+      const order = { ok: parsed.ok !== false && steps.every((s) => s.ok), intent: steps[0].intent, count: steps[0].count, target: steps[0].target, wide: steps[0].wide, featureId: steps[0].featureId, label: steps[0].label, summary: parsed.summary || "", note: parsed.note || "", steps: steps, chain: steps.length > 1 };
+      if (!order.summary) {
+        order.summary = order.chain ? "Chain · " + steps.length + " steps · " + steps.map((s) => (s.intent === "scan" ? s.label : s.intent)).join(" → ") : (steps[0].summary || "");
+      }
+      if (steps.some((s) => !s.ok)) {
+        const failed = steps.findIndex((s) => !s.ok);
+        order.ok = false;
+        order.intent = "unknown";
+        order.note = (order.chain ? "Step " + (failed + 1) + " — " : "") + (steps[failed].note || "no usable target.");
+      }
+      state.aiBusy = false;
+      return dispatchParsedOrder(order, raw, "AI assistant");
+    } catch (e) {
+      state.aiBusy = false;
+      logEvent("AI assistant · hosted model unavailable (" + (e && e.message ? e.message : e) + ") — local assistant took the order", "warn");
+      const order = DroneSystemApi.parseOrder(raw, { features: state.features, halfExtent: WORLD.halfExtent });
+      return dispatchParsedOrder(order, raw, "Local assistant", "warn");
+    }
+  }
+
+  function runOrder(text) {
+    const raw = String(text == null ? "" : text).trim();
+    if (!raw) {
+      setOrderReply("Give the assistant an order first — for example “scan the fire with two drones”.", "warn");
+      return null;
+    }
+    if (state.aiBusy) {
+      setOrderReply("AI assistant is already working on an order — wait for the drones to report back.", "warn");
+      return null;
+    }
+    if (state.aiKey) {
+      runOrderAI(raw);
+      return null;
+    }
+    const order = DroneSystemApi.parseOrder(raw, { features: state.features, halfExtent: WORLD.halfExtent });
+    return dispatchParsedOrder(order, raw, "AI assistant");
   }
 
   function drawFeatureGlyph(x, y, size, type, liveState, t, phase) {
@@ -9127,6 +9286,52 @@
         runOrder(order);
       });
     }
+    // Hosted-model settings: optional, stored in this browser only.
+    function loadAiSettings() {
+      try {
+        state.aiKey = localStorage.getItem("nexus.ai.key") || "";
+        state.aiModel = localStorage.getItem("nexus.ai.model") || state.aiModel;
+        state.aiEndpoint = localStorage.getItem("nexus.ai.endpoint") || state.aiEndpoint;
+      } catch (e) { /* ignore */ }
+      if (el.aiKeyInput) el.aiKeyInput.value = state.aiKey;
+      if (el.aiModelInput) el.aiModelInput.value = state.aiModel;
+      if (el.aiEndpointInput) el.aiEndpointInput.value = state.aiEndpoint;
+      updateAiStatus();
+    }
+    function saveAiSettings() {
+      state.aiKey = (el.aiKeyInput && el.aiKeyInput.value || "").trim();
+      state.aiModel = (el.aiModelInput && el.aiModelInput.value || "").trim() || "gpt-4o-mini";
+      state.aiEndpoint = (el.aiEndpointInput && el.aiEndpointInput.value || "").trim() || state.aiEndpoint;
+      try {
+        localStorage.setItem("nexus.ai.key", state.aiKey);
+        localStorage.setItem("nexus.ai.model", state.aiModel);
+        localStorage.setItem("nexus.ai.endpoint", state.aiEndpoint);
+      } catch (e) { /* ignore */ }
+      updateAiStatus();
+      setOrderReply(state.aiKey ? "AI assistant connected to the hosted model — it can now task the drones from free-form orders." : "AI assistant is using the local parser — no API key needed.", "ok");
+    }
+    function clearAiSettings() {
+      state.aiKey = ""; state.aiModel = "gpt-4o-mini"; state.aiEndpoint = "https://api.openai.com/v1/chat/completions";
+      try { localStorage.removeItem("nexus.ai.key"); localStorage.removeItem("nexus.ai.model"); localStorage.removeItem("nexus.ai.endpoint"); } catch (e) {}
+      if (el.aiKeyInput) el.aiKeyInput.value = "";
+      if (el.aiModelInput) el.aiModelInput.value = state.aiModel;
+      if (el.aiEndpointInput) el.aiEndpointInput.value = state.aiEndpoint;
+      updateAiStatus();
+      setOrderReply("AI assistant is back on the local parser — no API key needed.", "ok");
+    }
+    function updateAiStatus() {
+      if (el.aiSettingsStatus) {
+        el.aiSettingsStatus.textContent = state.aiKey
+          ? "Hosted assistant · " + state.aiModel + " · orders go to the live drones."
+          : "Local assistant · order parser runs in this page.";
+      }
+      if (el.aiConsoleTag) {
+        el.aiConsoleTag.textContent = state.aiKey ? "hosted · " + state.aiModel : "local assistant · live link";
+      }
+    }
+    if (el.aiSave) el.aiSave.addEventListener("click", saveAiSettings);
+    if (el.aiClear) el.aiClear.addEventListener("click", clearAiSettings);
+    loadAiSettings();
     if (el.inspector) {
       el.inspector.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-inspect]");

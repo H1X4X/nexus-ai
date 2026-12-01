@@ -14,7 +14,7 @@ const droneSystemSource = readFileSync(join(root, "assets/drone-system.js"), "ut
 const exportLine = `
   globalThis.__NEXUS_TEST__ = {
     state, WORLD, setSeed, makeDrones, makeFeatures, computeNetwork,
-    updateSim, runOrder
+    updateSim, runOrder, executeOrderStep
   };
 `;
 const end = source.lastIndexOf("})();");
@@ -85,6 +85,26 @@ function boot() {
 }
 
 const STEP = 1 / 60;
+
+test("the AI assistant gives a plain-language order to real drones", () => {
+  const app = boot();
+  const order = app.runOrder("scan the fire with two drones");
+  assert.equal(order.ok, true);
+  const tasked = app.state.drones.filter((d) => d.operatorTask);
+  assert.equal(tasked.length, 2, "the assistant should task two aircraft");
+  assert.ok(
+    tasked.every((d) => /Fire 1/.test(d.operatorTask.mission)),
+    "the order should point the aircraft at the named feature"
+  );
+});
+
+test("the AI assistant reports the live fleet without tasking drones", () => {
+  const app = boot();
+  const result = app.executeOrderStep({ intent: "status" }, 0, 1);
+  assert.match(result.reply, /12\/12 drones linked/);
+  assert.match(result.reply, /Wildfire/);
+  assert.equal(app.state.drones.filter((d) => d.operatorTask).length, 0);
+});
 
 test("a chained order dispatches its steps in sequence", () => {
   const app = boot();

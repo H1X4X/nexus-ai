@@ -1,8 +1,18 @@
 # NEXUS AI upgrade notes
 
-This document records the v2 upgrade applied to the original single-page prototype, the v3 3D-map visual overhaul, the v4 distributed-architecture upgrade, the v5 physical-world/mission-AI upgrade, the v6 reusable drone-system extraction, the v6.1 performance/accessibility pass, the v6.2 scene-realism pass and the v6.3 street-and-block pass. The app remains dependency-free at runtime: plain JavaScript, local fonts and a locally vendored Three.js r128.
+This document records the v2 upgrade applied to the original single-page prototype, the v3 3D-map visual overhaul, the v4 distributed-architecture upgrade, the v5 physical-world/mission-AI upgrade, the v6 reusable drone-system extraction, the v6.1 performance/accessibility pass, the v6.2 scene-realism pass, the v6.3 street-and-block pass and the v6.19 AI-assistant pass. The app remains dependency-free at runtime: plain JavaScript, local fonts and a locally vendored Three.js r128.
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
+
+## v6.19.0 – AI assistant tasks the drones
+
+The operator-facing AI is now an assistant that works with the simulation instead of a parser label. Give it a plain-language order and it tasks the live drones; ask for fleet status and it reads the current simulation state back.
+
+- **AI assistant panel** - the console above the command center is labelled **AI ASSISTANT**, with a live-link badge, assistant wording and suggestions that send real orders to the fleet.
+- **Orders become drone missions** - `runOrder()` still dispatches through the same `droneSystem.dispatchTo()` mission API as click-to-task, so task queues, obstacle avoidance, survey holds and local safety behave identically. The reply names the aircraft that were tasked.
+- **Live fleet status** - `fleet status` (or "how is the fleet") reports linked aircraft, tasked aircraft, low-battery count, map and situation without tasking anything.
+- **Optional hosted model** - the assistant settings can connect an OpenAI-compatible endpoint for free-form wording. The deterministic local parser remains the default and automatically takes over if the hosted request fails; no request is made unless the operator saves a key.
+- **Verification** - `tests/chain.test.mjs` proves a plain-language order tasks real drones and that status does not, while `tests/orders.test.mjs` covers status parsing. `tests/wiring.test.mjs` checks the assistant panel and its controls.
 
 ## v6.18.0 – one order, several steps
 

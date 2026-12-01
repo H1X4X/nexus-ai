@@ -46,7 +46,7 @@ function makeState(overrides = {}) {
   }, overrides);
 }
 
-test("mission AI resolves a named feature and a spoken aircraft count", () => {
+test("AI assistant resolves a named feature and a spoken aircraft count", () => {
   const order = DS.parseOrder("scan the fire 2 with two drones", options);
   assert.equal(order.ok, true);
   assert.equal(order.intent, "scan");
@@ -62,7 +62,7 @@ test("mission AI resolves a named feature and a spoken aircraft count", () => {
   assert.equal(bare.count, 2, "a feature order without a count defaults to two aircraft");
 });
 
-test("mission AI resolves compass sectors and whole-arena sweeps", () => {
+test("AI assistant resolves compass sectors and whole-arena sweeps", () => {
   const northEast = DS.parseOrder("scan the north-east corner", options);
   assert.equal(northEast.ok, true);
   assert.equal(northEast.label, "north-east sector");
@@ -80,7 +80,7 @@ test("mission AI resolves compass sectors and whole-arena sweeps", () => {
   assert.deepEqual(whole.target, { x: 0, z: 0 });
 });
 
-test("mission AI parses fleet orders and rejects what it cannot resolve", () => {
+test("AI assistant parses fleet orders and rejects what it cannot resolve", () => {
   const recall = DS.parseOrder("recall the fleet", options);
   assert.equal(recall.intent, "recall");
   assert.equal(recall.ok, true);
@@ -89,6 +89,11 @@ test("mission AI parses fleet orders and rejects what it cannot resolve", () => 
   const resume = DS.parseOrder("resume routes", options);
   assert.equal(resume.intent, "resume");
   assert.equal(resume.ok, true);
+
+  const status = DS.parseOrder("fleet status", options);
+  assert.equal(status.intent, "status");
+  assert.equal(status.ok, true);
+  assert.equal(status.summary, "Fleet status · live simulation");
 
   const help = DS.parseOrder("what can you do?", options);
   assert.equal(help.intent, "help");
@@ -102,7 +107,7 @@ test("mission AI parses fleet orders and rejects what it cannot resolve", () => 
   assert.equal(DS.parseOrder("   ", options).ok, false);
 });
 
-test("mission AI chains steps joined with then", () => {
+test("AI assistant chains steps joined with then", () => {
   const order = DS.parseOrder("scan the fire then resume routes", options);
   assert.equal(order.ok, true);
   assert.equal(order.chain, true);
@@ -126,7 +131,7 @@ test("mission AI chains steps joined with then", () => {
   assert.equal(single.steps.length, 1);
 });
 
-test("mission AI parsing is deterministic", () => {
+test("AI assistant parsing is deterministic", () => {
   const first = DS.parseOrder("scan the fire with 3 drones", options);
   const second = DS.parseOrder("scan the fire with 3 drones", options);
   assert.deepEqual(first, second);

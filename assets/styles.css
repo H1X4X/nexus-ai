@@ -2192,7 +2192,7 @@ html.js-anim .reveal.is-visible { opacity: 1; transform: none; }
 .run-actions .tool-button .icon { width: 13px; height: 13px; }
 .run-note { color: var(--faint); font-size: 0.66rem; }
 
-/* ---------- mission AI order console ---------- */
+/* ---------- AI assistant order console ---------- */
 
 .ai-console {
   margin: 0 0 16px;
@@ -2232,6 +2232,12 @@ html.js-anim .reveal.is-visible { opacity: 1; transform: none; }
 .ai-order-send { min-height: 32px; padding: 0 14px; font-size: 0.72rem; }
 .ai-console-foot { display: flex; align-items: center; gap: 7px 14px; flex-wrap: wrap; margin-top: 8px; }
 .ai-order-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.ai-settings { margin-top: 8px; font-size: 12px; }
+.ai-settings summary { cursor: pointer; color: var(--muted, #9aa); }
+.ai-settings-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.ai-settings-input { flex: 1 1 160px; min-width: 120px; padding: 6px 8px; font-size: 12px; }
+.ai-settings-endpoint { flex: 2 1 220px; }
+.ai-settings-status { margin: 6px 0 0; color: var(--muted, #9aa); }
 .ai-order-chip {
   padding: 3px 10px;
   border: 1px solid var(--line);

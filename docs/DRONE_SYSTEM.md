@@ -124,12 +124,13 @@ Every waypoint has a matching task in `d.taskQueue`, so mission state is explici
 
 ## Plain-language orders
 
-`parseOrder(text, { features, halfExtent })` is the Mission AI's rule-based
+`parseOrder(text, { features, halfExtent })` is the AI assistant's rule-based
 intent parser. It never calls the network and never uses randomness, so an
 order parses identically in the browser and in the tests. It returns
 `{ ok, intent, count, target, wide, featureId, label, summary, note, steps, chain }`
 for the console to dispatch. Understood orders are `scan`/`inspect` (a feature
-label, a compass sector or the whole arena), `recall`, `resume` and `help`.
+label, a compass sector or the whole arena), `status`, `recall`, `resume` and
+`help`.
 `then`, `and then`, `after that` and `followed by` chain steps: `steps` holds
 each parsed step in run order, `chain` is true when there is more than one, and
 the top-level fields mirror the first step. A dispatched aircraft signals the
