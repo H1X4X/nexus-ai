@@ -22,6 +22,7 @@ The site combines the full proposal with a working browser-based simulation: a 7
 - **Battery-friendly rendering** — the 3D scene stops drawing while the simulator is scrolled out of view, and the Orbit camera stays still for visitors who prefer reduced motion.
 - **Detailed battlefield models** — trees are real instanced 3D geometry (layered conifer cones, clustered broadleaf crowns, understory scrub) instead of crossed cards; buildings get tiled wall textures, all-round instanced glazing, parapets, balconies, roller doors, rooftop plant and contact shadows; drones carry hull seams, a gimballed camera with bezel and IR sensor, battery trays, propeller guards, navigation lights and a blinking tail strobe. Industrial yards and urban blocks add service aprons, loading canopies, rooftop plant, kerbed sidewalks, street lights, parked vehicles and container stacks, all batched into instanced draws.
 - **Self-contained assets** — no external fonts, trackers or automatic data requests. The optional hosted assistant only contacts the endpoint you explicitly configure. The 3D map vendors Three.js r128 locally under `assets/vendor/` (loaded as a classic script, no CDN).
+- **Project dossier** — a printable 4-page PDF in Arabic (16:9, right-to-left) covering NEXUS AI, three comparable companies (Shield AI, Anduril Industries, Auterion), a SWOT of Shield AI and a synthesis with sources: [`dossier/NEXUS-AI-projet-arabe.pdf`](dossier/NEXUS-AI-projet-arabe.pdf). The editable HTML source and its images are in [`dossier/source/`](dossier/source/).
 
 The stronger engineering interpretation of the project — AI responsibility levels, split-brain-safe coordination, three communication channels, observation records and sensor fusion, independent safety, zero-trust security, privacy by design, measurable targets and a staged roadmap — is documented in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). The simulator now exposes the main ideas as a live **Architecture** panel with heartbeats, leases, epochs, quorum, channel health, safety posture, identity/trust and audit events.
 
@@ -130,6 +131,13 @@ assets/
   fonts/
     fonts.css
     *.woff2
+dossier/
+  NEXUS-AI-projet-arabe.pdf   (4-page Arabic dossier, 16:9)
+  source/
+    NEXUS-AI-dossier-4pages-ar.html
+    img/
+      hero-mesh.jpg
+      drone-detail.jpg
 ```
 
 ## Notes

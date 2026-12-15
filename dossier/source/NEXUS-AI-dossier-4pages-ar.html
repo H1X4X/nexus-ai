@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <title>NEXUS AI — ملف المشروع</title>
+  <style>
+    @page { size: 338.667mm 190.5mm; margin: 0; }
+
+    :root {
+      --bg: #050b13;
+      --panel: #0a1928;
+      --ink: #eaf6ff;
+      --ink-2: #b9d0e2;
+      --muted: #7e9bb0;
+      --faint: #5c778c;
+      --cyan: #22d3ee;
+      --cyan-2: #7ff0ff;
+      --amber: #fbbf24;
+      --green: #34d399;
+      --red: #fb7185;
+      --blue: #38bdf8;
+      --line: rgba(125, 195, 224, .18);
+      --line-strong: rgba(125, 195, 224, .34);
+      --font-display: "Segoe UI", "Tahoma", "Arial", sans-serif;
+      --font-body: "Segoe UI", "Tahoma", "Arial", sans-serif;
+      --font-mono: "Segoe UI", "Tahoma", "Arial", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box; margin: 0; padding: 0;
+      letter-spacing: normal !important;
+    }
+
+    html, body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-body);
+      direction: rtl;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .slide {
+      position: relative;
+      width: 1280px;
+      height: 720px;
+      padding: 44px 64px 40px;
+      overflow: hidden;
+      break-after: page;
+      page-break-after: always;
+      background:
+        radial-gradient(900px 480px at 88% -10%, rgba(34, 211, 238, .13), transparent 62%),
+        radial-gradient(700px 420px at 4% 104%, rgba(56, 189, 248, .09), transparent 60%),
+        var(--bg);
+    }
+    .slide:last-child { break-after: auto; page-break-after: auto; }
+
+    .slide::after {
+      content: "";
+      position: absolute; inset: 0; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(125, 195, 224, .045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(125, 195, 224, .045) 1px, transparent 1px);
+      background-size: 64px 64px;
+      mask-image: radial-gradient(120% 90% at 50% 0%, #000 20%, transparent 85%);
+    }
+
+    .inner { position: relative; z-index: 2; height: 100%; display: flex; flex-direction: column; }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      font-family: var(--font-body); font-size: 11px; font-weight: 500;
+      color: var(--faint);
+      padding-bottom: 10px; margin-bottom: 20px;
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar .brand { display: flex; align-items: center; gap: 8px; color: var(--cyan-2); direction: ltr; }
+    .topbar .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+
+    .kicker {
+      font-family: var(--font-body); font-size: 11px; font-weight: 600;
+      color: var(--cyan); margin-bottom: 9px;
+    }
+
+    h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.15; }
+    h1 { font-size: 54px; font-weight: 700; }
+    h2 { font-size: 32px; font-weight: 700; }
+    .lead { font-size: 15.5px; line-height: 1.55; color: var(--ink-2); }
+    p { font-size: 13px; line-height: 1.6; color: var(--muted); }
+    strong { color: #fff; font-weight: 700; }
+    em { color: var(--ink); font-style: italic; }
+
+    .num, .foot {
+      position: absolute; bottom: 22px; z-index: 3;
+      font-family: var(--font-body); font-size: 9px; color: var(--faint);
+    }
+    .num { left: 64px; right: auto; direction: ltr; }
+    .foot { right: 64px; left: auto; }
+
+    /* ================= PAGE 1 ================= */
+    .p1-grid {
+      display: grid; grid-template-columns: 1.16fr .84fr; gap: 34px;
+      flex: 1; min-height: 0;
+    }
+    .p1-copy { display: flex; flex-direction: column; justify-content: center; }
+    .p1-copy h1 { font-size: 54px; margin-top: 1px; direction: ltr; text-align: right; }
+    .p1-copy h2 { font-size: 27px; color: var(--cyan-2); margin: 1px 0 10px; max-width: 24ch; }
+    .p1-copy .lead { max-width: 54ch; margin-bottom: 8px; font-size: 14.5px; }
+    .p1-copy p.body { max-width: 57ch; margin-top: 6px; font-size: 12.5px; line-height: 1.6; }
+    .p1-note {
+      margin-top: 9px; padding-right: 10px; border-right: 2px solid var(--amber);
+      font-size: 10.5px; line-height: 1.5; color: var(--faint); max-width: 57ch;
+    }
+    .p1-note b { color: var(--amber); font-weight: 700; }
+
+    .p1-media {
+      position: relative; min-height: 0; overflow: hidden;
+      border: 1px solid var(--line-strong); background: #071523;
+    }
+    .p1-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .p1-media::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(5, 11, 19, .05) 20%, rgba(5, 11, 19, .88) 100%);
+    }
+    .media-cap { position: absolute; left: 16px; right: 16px; bottom: 14px; z-index: 2; text-align: right; }
+    .media-cap .m {
+      font-family: var(--font-body); font-size: 9px; font-weight: 600;
+      color: var(--cyan); margin-bottom: 4px;
+    }
+    .media-cap p { font-size: 11.5px; line-height: 1.45; color: var(--ink-2); }
+
+    .principles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; margin-top: 16px; }
+    .principle {
+      border: 1px solid var(--line); border-top: 2px solid var(--cyan);
+      background: linear-gradient(160deg, rgba(16, 38, 58, .78), rgba(7, 18, 29, .62));
+      padding: 9px 12px 10px;
+    }
+    .principle .n {
+      font-family: var(--font-body); font-size: 9px; font-weight: 600;
+      color: var(--cyan); margin-bottom: 3px;
+    }
+    .principle h3 { font-size: 13px; font-weight: 700; margin-bottom: 3px; }
+    .principle p { font-size: 10.5px; line-height: 1.5; color: var(--muted); }
+
+    .statrow {
+      display: flex; margin-top: 10px;
+      border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong);
+    }
+    .statrow div { flex: 1; padding: 7px 14px; border-right: 1px solid var(--line); }
+    .statrow div:first-child { border-right: 0; padding-right: 0; }
+    .statrow b {
+      display: block; font-family: var(--font-display); font-size: 21px; font-weight: 700;
+      line-height: 1.1; color: #fff;
+    }
+    .statrow span { display: block; margin-top: 3px; font-size: 9px; color: var(--muted); }
+
+    /* ================= PAGE 2 ================= */
+    .p2-head { margin-bottom: 14px; }
+    .p2-head .lead { max-width: 84ch; margin-top: 7px; }
+
+    .company-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; flex: 1; min-height: 0; }
+    .company-card {
+      display: flex; flex-direction: column;
+      border: 1px solid var(--line); border-top: 2px solid var(--cyan);
+      background: linear-gradient(165deg, rgba(14, 34, 52, .82), rgba(7, 18, 29, .64));
+      padding: 14px 15px 12px;
+    }
+    .company-head { display: flex; align-items: center; gap: 9px; margin-bottom: 9px; }
+    .badge {
+      width: 36px; height: 36px; flex: 0 0 auto; display: grid; place-items: center;
+      border: 1px solid var(--cyan); color: var(--cyan-2);
+      font-family: var(--font-body); font-weight: 700; font-size: 11px; direction: ltr;
+    }
+    .company-head h3 { font-size: 18px; line-height: 1.1; direction: ltr; text-align: right; }
+    .company-sub {
+      font-family: var(--font-body); font-size: 8.5px; color: var(--faint);
+      margin-top: 3px;
+    }
+    .tag {
+      margin-left: auto; font-family: var(--font-body); font-size: 8px; font-weight: 600;
+      color: var(--amber); border: 1px solid rgba(251, 191, 36, .35);
+      padding: 2px 5px; white-space: nowrap;
+    }
+    .company-what { font-size: 11.5px; line-height: 1.6; color: var(--ink-2); }
+    .company-what strong { color: #fff; }
+    .company-link { margin-top: 7px; font-size: 10.5px; line-height: 1.55; color: var(--muted); }
+    .company-link span {
+      display: inline-block; font-family: var(--font-body); font-size: 8px; font-weight: 600;
+      color: var(--cyan); margin-left: 3px;
+    }
+    .company-link.diff span { color: var(--amber); }
+    .company-insight {
+      margin-top: auto; padding: 6px 8px;
+      border-right: 2px solid var(--cyan); background: rgba(34, 211, 238, .05);
+    }
+    .company-insight span {
+      display: block; font-family: var(--font-body); font-size: 8px; font-weight: 600;
+      color: var(--cyan); margin-bottom: 2px;
+    }
+    .company-insight p { font-size: 10px; line-height: 1.55; color: var(--ink-2); }
+    .company-facts {
+      margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--line);
+      display: flex; gap: 8px;
+    }
+    .company-facts div { flex: 1; }
+    .company-facts b { display: block; font-family: var(--font-display); font-size: 11px; font-weight: 700; color: #fff; }
+    .company-facts span { display: block; margin-top: 1px; font-size: 8px; color: var(--faint); line-height: 1.35; }
+
+    .compare { margin-top: 13px; border-top: 1px solid var(--line-strong); }
+    .compare-row {
+      display: grid; grid-template-columns: 1.05fr 1.15fr 1.6fr 1.7fr;
+      gap: 12px; align-items: center;
+      padding: 6px 0; border-bottom: 1px solid var(--line);
+      font-size: 9.5px; color: var(--muted);
+    }
+    .compare-row.head {
+      font-family: var(--font-body); font-size: 8px; font-weight: 600;
+      color: var(--faint); padding: 5px 0;
+    }
+    .compare-row b { color: #fff; font-size: 10px; direction: ltr; text-align: right; display: block; }
+    .pill {
+      display: inline-block; font-size: 8px; font-weight: 600; padding: 1px 6px;
+      border: 1px solid currentColor; border-radius: 10px; margin-left: 4px;
+    }
+    .pill-good { color: var(--green); }
+    .pill-mid { color: var(--amber); }
+    .p2-note { margin-top: 6px; font-size: 8.5px; line-height: 1.5; color: var(--faint); }
+
+    /* ================= PAGE 3 ================= */
+    .p3-head .lead { max-width: 92ch; margin-top: 7px; }
+    .swot { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; flex: 1; min-height: 0; margin-top: 14px; }
+    .swot article {
+      display: flex; flex-direction: column; justify-content: center;
+      border: 1px solid var(--line); border-top: 3px solid var(--cyan);
+      background: linear-gradient(160deg, rgba(12, 30, 47, .72), rgba(7, 18, 29, .58));
+      padding: 12px 15px 11px;
+    }
+    .swot article.s { border-top-color: var(--green); }
+    .swot article.w { border-top-color: var(--red); }
+    .swot article.o { border-top-color: var(--cyan); }
+    .swot article.t { border-top-color: var(--amber); }
+    .swot h3 {
+      font-size: 15px; margin-bottom: 9px;
+      display: flex; align-items: baseline; gap: 6px;
+    }
+    .swot article.s h3 { color: var(--green); }
+    .swot article.w h3 { color: var(--red); }
+    .swot article.o h3 { color: var(--cyan); }
+    .swot article.t h3 { color: var(--amber); }
+    .swot ul { list-style: none; display: grid; gap: 10px; }
+    .swot li {
+      font-size: 12.5px; line-height: 1.65; color: var(--ink-2);
+      padding-right: 11px; position: relative;
+    }
+    .swot li::before {
+      content: ""; position: absolute; right: 0; top: .55em;
+      width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: .55;
+    }
+    .swot li b { color: #fff; font-weight: 700; }
+    .verdict {
+      margin-top: 11px; padding: 8px 12px;
+      border-right: 2px solid var(--amber); background: rgba(251, 191, 36, .06);
+      font-size: 11.5px; line-height: 1.55; color: var(--ink-2);
+    }
+    .verdict b { color: var(--amber); }
+
+    /* ================= PAGE 4 ================= */
+    .final-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 34px; flex: 1; min-height: 0; margin-top: 5px; }
+    .final-copy { display: flex; flex-direction: column; }
+    .final-copy h2 { font-size: 31px; line-height: 1.22; max-width: 27ch; margin-bottom: 6px; }
+    .final-copy h2 span { color: var(--cyan-2); }
+    .final-copy .lead { font-size: 14.5px; margin-bottom: 18px; }
+    .takeaways { display: grid; gap: 16px; }
+    .takeaway { border-top: 1px solid var(--cyan); padding-top: 10px; }
+    .takeaway .n { font-family: var(--font-body); font-size: 9.5px; font-weight: 600; color: var(--cyan); }
+    .takeaway h3 { font-size: 15.5px; margin: 4px 0 4px; }
+    .takeaway p { font-size: 12px; line-height: 1.62; }
+    .p4-box {
+      margin-top: 10px; padding: 9px 13px 10px;
+      border: 1px solid var(--line); border-right: 2px solid var(--cyan);
+      background: rgba(34, 211, 238, .045);
+    }
+    .p4-box .n {
+      font-family: var(--font-body); font-size: 9px; font-weight: 600;
+      color: var(--cyan); margin-bottom: 4px;
+    }
+    .p4-box p { font-size: 11px; line-height: 1.6; color: var(--ink-2); text-wrap: balance; }
+    .final-quote {
+      margin-top: 10px; padding: 10px 12px 0 0;
+      border-top: 1px solid var(--line-strong); border-right: 2px solid var(--cyan);
+      font-family: var(--font-display); font-size: 19px; line-height: 1.45; color: #fff;
+    }
+    .final-quote span { color: var(--cyan-2); }
+
+    .final-side { display: flex; flex-direction: column; min-height: 0; }
+    .final-side img {
+      width: 100%; height: 175px; object-fit: cover; display: block;
+      border: 1px solid var(--line-strong);
+    }
+    .side-box {
+      margin-top: 12px; padding: 11px 13px;
+      border: 1px solid var(--line); border-right: 2px solid var(--amber);
+      background: rgba(251, 191, 36, .045);
+    }
+    .side-box h4 {
+      font-family: var(--font-body); font-size: 9px; font-weight: 600;
+      color: var(--amber); margin-bottom: 5px;
+    }
+    .side-box p { font-size: 10px; line-height: 1.6; color: var(--muted); }
+    .sources { list-style: none; margin-top: 10px; }
+    .sources li {
+      padding: 5.5px 0; border-bottom: 1px solid var(--line);
+      font-size: 9.2px; line-height: 1.55; color: var(--faint);
+    }
+    .sources b { color: var(--ink-2); font-weight: 600; }
+    .sources a { color: var(--muted); text-decoration: none; direction: ltr; unicode-bidi: isolate; }
+  </style>
+</head>
+<body>
+
+<!-- ================= PAGE 1 ================= -->
+<section class="slide p1">
+  <div class="inner">
+    <div class="topbar">
+      <span class="brand"><span class="dot"></span>NEXUS AI</span>
+      <span>01 · المفهوم</span>
+    </div>
+
+    <div class="p1-grid">
+      <div class="p1-copy">
+        <p class="kicker">ملف المشروع · ديسمبر 2026</p>
+        <h1>NEXUS AI</h1>
+        <h2>الشبكة التي تصمد أمام الأعطال</h2>
+        <p class="lead">
+          سرب من الطائرات المسيّرة المستقلة القادرة على التعاون من دون دماغ مركزي.
+          يحدّد المشغّل النية، وينظّم السرب نفسه — ويعيد تنظيمه عند سقوط عقدة.
+        </p>
+        <p class="body">
+          <bdi>NEXUS AI</bdi> مشروع هندسي ومحاكاة قابلة للتشغيل داخل المتصفح. يصف
+          شبكة من اثنتي عشرة طائرة مسيّرة ونقطتَي تشغيل (<bdi>MAIN / BACKUP</bdi>)
+          تنسّق بينها عبر شبكة متشابكة. كل جهاز يحمل استقلاليته؛ ويُمنح دور
+          المنسّق بعقد مؤقت يُجدَّد بنبضة حياة، ويصادق نصاب من الشهود على البديل.
+        </p>
+        <p class="body">
+          السيناريو المرجعي هو سيناريو العمليات الحرجة: حريق يتقدّم، وناجون يجب
+          العثور عليهم، ومنطقة صناعية يجب رسم خرائطها. السؤال ليس «كم عدد
+          الطائرات؟» بل <em>«ما الذي يبقى عندما يختفي نصف الشبكة؟»</em>
+        </p>
+        <p class="p1-note">
+          <b>للمعلومة:</b> <bdi>NEXUS</bdi> ليس طائرة مادية ولا نظام طيران معتمدًا،
+          بل إطار تصميمي يجعله قابلًا للملاحظة عبر المحاكاة.
+        </p>
+      </div>
+
+      <div class="p1-media">
+        <img src="img/hero-mesh.jpg" alt="سرب من الطائرات المسيّرة متصلة بشبكة ضوئية فوق وادٍ" />
+        <div class="media-cap">
+          <p class="m">محاكاة · 12 طائرة مسيّرة · 14 عقدة</p>
+          <p>نقطة رئيسية، ونقطة احتياطية، وشبكة تصلح نفسها.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="principles">
+      <div class="principle">
+        <p class="n">المبدأ 1</p>
+        <h3>استقلالية محلية</h3>
+        <p>تخطيط المسار وتجنّب العوائق وإدارة البطارية والهبوط الاضطراري موجودة على متن الطائرة. الطائرة المعزولة تبقى طائرة آمنة.</p>
+      </div>
+      <div class="principle">
+        <p class="n">المبدأ 2</p>
+        <h3>تنسيق بتفويض مؤقت</h3>
+        <p>يحمل المنسّق تفويضًا مؤقتًا يُجدّد بنبضة حياة. عند انتهائه، يصادق نصاب من الشهود على البديل: الدور لا يُورَّث.</p>
+      </div>
+      <div class="principle">
+        <p class="n">المبدأ 3</p>
+        <h3>خريطة صادقة</h3>
+        <p>كل رصد يحمل عمرًا مرئيًا. يميّز المشغّل ما يراه السرب الآن عمّا لم يعد يراه.</p>
+      </div>
+    </div>
+
+    <div class="statrow">
+      <div><b>12</b><span>طائرة مسيّرة في المحاكاة</span></div>
+      <div><b>14</b><span>عقدة في الشبكة</span></div>
+      <div><b>3</b><span>قنوات اتصال</span></div>
+      <div><b>أقل من 5</b><span>ثوانٍ لتبديل المنسّق</span></div>
+    </div>
+  </div>
+  <span class="foot">NEXUS AI · ملف المشروع · ديسمبر 2026</span>
+  <span class="num">01 / 04</span>
+</section>
+
+<!-- ================= PAGE 2 ================= -->
+<section class="slide p2">
+  <div class="inner">
+    <div class="topbar">
+      <span class="brand"><span class="dot"></span>NEXUS AI</span>
+      <span>02 · الشركات</span>
+    </div>
+
+    <div class="p2-head">
+      <p class="kicker">ثلاث شركات، فكرة واحدة</p>
+      <h2>انتقلت القيمة من العتاد إلى البرمجيات</h2>
+      <p class="lead">
+        لا تبيع شركات <bdi>Shield AI</bdi> و<bdi>Anduril</bdi> و<bdi>Auterion</bdi>
+        مجرد طائرات مسيّرة: بل تبيع القدرة على جعلها تحلّق وتتعاون وتقرّر. ثلاث
+        إجابات صناعية عن السؤال الذي يطرحه <bdi>NEXUS</bdi>.
+      </p>
+    </div>
+
+    <div class="company-grid">
+      <article class="company-card">
+        <div class="company-head">
+          <div class="badge">SA</div>
+          <div>
+            <h3>Shield AI</h3>
+            <p class="company-sub">سان دييغو · تأسست 2015</p>
+          </div>
+          <span class="tag">طيار اصطناعي</span>
+        </div>
+        <p class="company-what">
+          <bdi>Hivemind</bdi> طيار اصطناعي قادر على تنفيذ مهمة كاملة من دون
+          <bdi>GPS</bdi> أو رابط بيانات. ويغطي، وفق الشركة، أكثر من
+          <strong>26 فئة مركبات</strong>، من <bdi>F-16</bdi> إلى المروحية.
+          ويُعدّ <em>التعاون متعدد الوكلاء</em> قدرته المركزية.
+        </p>
+        <p class="company-link">
+          <span>قريب</span> الاستقلالية في بيئة متنازع عليها، وبالقرب من الجهاز.
+        </p>
+        <p class="company-link diff">
+          <span>مختلف</span> طيار لكل منصة، وليس بروتوكول حوكمة شبكة.
+        </p>
+        <div class="company-insight">
+          <span>النقطة الأساسية</span>
+          <p>أداء الطيران يُثبت، لكنه يبقى مرتبطًا بمنصة وبرنامج.</p>
+        </div>
+        <div class="company-facts">
+          <div><b>12.7 مليار دولار</b><span>التقييم 2026</span></div>
+          <div><b>26+</b><span>فئة مركبات</span></div>
+          <div><b>2015</b><span>التأسيس</span></div>
+        </div>
+      </article>
+
+      <article class="company-card">
+        <div class="company-head">
+          <div class="badge">AN</div>
+          <div>
+            <h3>Anduril Industries</h3>
+            <p class="company-sub">كوستا ميسا · تأسست 2017</p>
+          </div>
+          <span class="tag">قيادة وتحكم</span>
+        </div>
+        <p class="company-what">
+          <bdi>Lattice</bdi> يدمج المستشعرات، ويحدّد المسارات، ويوزّع المهام.
+          <bdi>Lattice for Mission Autonomy</bdi> يجمع أنظمة الجو والبر والبحر
+          تحت مشغّل واحد، عبر ترجمة <strong>النية إلى مهام</strong> موزّعة.
+        </p>
+        <p class="company-link">
+          <span>قريب</span> تفويض النية وتخفيف عبء المشغّل.
+        </p>
+        <p class="company-link diff">
+          <span>مختلف</span> الترسانة الكاملة — منصات وذخائر وبرمجيات — بينما يبقى
+          <bdi>NEXUS</bdi> نموذجًا معماريًا مفتوحًا.
+        </p>
+        <div class="company-insight">
+          <span>النقطة الأساسية</span>
+          <p>التكامل العمودي يسرّع العقد، لكنه يفرض ارتباطًا قويًا لدى العميل.</p>
+        </div>
+        <div class="company-facts">
+          <div><b>61 مليار دولار</b><span>التقييم 2026</span></div>
+          <div><b>3</b><span>مجالات: جو، بر، بحر</span></div>
+          <div><b>2017</b><span>التأسيس</span></div>
+        </div>
+      </article>
+
+      <article class="company-card">
+        <div class="company-head">
+          <div class="badge">AU</div>
+          <div>
+            <h3>Auterion</h3>
+            <p class="company-sub">أرلينغتون وميونخ · تأسست 2017</p>
+          </div>
+          <span class="tag">أساس مفتوح</span>
+        </div>
+        <p class="company-what">
+          انطلقت من <bdi>PX4</bdi>، وتبني أساسًا مفتوحًا: <bdi>AuterionOS</bdi>
+          نظام التشغيل، و<bdi>Skynode</bdi> حاسوب مدمج، و<bdi>Nemyx</bdi> طبقة السرب.
+          شعارها: <em>«build swarms, not individual drones»</em>.
+        </p>
+        <p class="company-link">
+          <span>قريب</span> الأقرب بين الثلاثة: أولوية البرمجيات، وقابلية التشغيل
+          البيني، وصمود الروابط المتدهورة.
+        </p>
+        <p class="company-link diff">
+          <span>مختلف</span> شركة دفاع، تخضع لقيود الإنتاج والتصدير والعملاء
+          المؤسسيين.
+        </p>
+        <div class="company-insight">
+          <span>النقطة الأساسية</span>
+          <p>الانفتاح يجذب المصنّعين، لكنه يصعّب احتكار القيمة فوق قاعدة مشتركة.</p>
+        </div>
+        <div class="company-facts">
+          <div><b>130 مليون دولار</b><span>الجولة B (2025)</span></div>
+          <div><b>3</b><span>منتجات: نظام التشغيل، Skynode، Nemyx</span></div>
+          <div><b>2008</b><span>ميلاد PX4</span></div>
+        </div>
+      </article>
+    </div>
+
+    <div class="compare">
+      <div class="compare-row head">
+        <span>الشركة</span><span>المنتج الرئيسي</span><span>المقاربة</span><span>مدى القرب من NEXUS</span>
+      </div>
+      <div class="compare-row">
+        <b>Shield AI</b><span>Hivemind</span><span>طيار اصطناعي متعدد المنصات</span>
+        <span><span class="pill pill-good">قوي</span> استقلالية في بيئة متنازع عليها</span>
+      </div>
+      <div class="compare-row">
+        <b>Anduril</b><span>Lattice</span><span>قيادة وتنسيق</span>
+        <span><span class="pill pill-mid">متوسط</span> تفويض النية</span>
+      </div>
+      <div class="compare-row">
+        <b>Auterion</b><span>AuterionOS · Nemyx</span><span>نظام تشغيل للسرب، معايير مفتوحة</span>
+        <span><span class="pill pill-good">قوي جدًا</span> الفلسفة وقابلية التشغيل البيني</span>
+      </div>
+    </div>
+    <p class="p2-note">
+      <bdi>NEXUS AI</bdi> (مرجع): شبكة ذاتية الإصلاح، وحوكمة موزّعة، وخريطة
+      صادقة — نموذج هندسي، لا عرض تجاري.
+    </p>
+  </div>
+  <span class="foot">NEXUS AI · ملف المشروع · ديسمبر 2026</span>
+  <span class="num">02 / 04</span>
+</section>
+
+<!-- ================= PAGE 3 ================= -->
+<section class="slide p3">
+  <div class="inner">
+    <div class="topbar">
+      <span class="brand"><span class="dot"></span>NEXUS AI</span>
+      <span>03 · تحليل SWOT</span>
+    </div>
+
+    <div class="p3-head">
+      <p class="kicker">تحليل SWOT · شركة مقارنة</p>
+      <h2 style="direction:ltr;text-align:right">Shield AI</h2>
+      <p class="lead">
+        الطيار الاصطناعي · سان دييغو، الولايات المتحدة · تأسست عام 2015.
+        تجسّد <bdi>Shield AI</bdi> قطب الاستقلالية المدمجة. يتناول هذا التحليل
+        شركة <bdi>Shield AI</bdi> — وليس <bdi>NEXUS AI</bdi>، الذي يُعدّ مرجعًا.
+      </p>
+    </div>
+
+    <div class="swot">
+      <article class="s">
+        <h3>القوة</h3>
+        <ul>
+          <li><b><bdi>Hivemind</bdi>، طيار اصطناعي مُختبَر.</b> مهمة كاملة من دون <bdi>GPS</bdi> أو رابط بيانات.</li>
+          <li><b>التعاون متعدد الوكلاء.</b> عدة أجهزة تنسّق وتتكيّف معًا، وهو جوهر وعد <bdi>NEXUS</bdi>.</li>
+          <li><b>تعدد المنصات.</b> وفق الشركة، أكثر من 26 فئة مركبات، من <bdi>F-16</bdi> إلى المروحية.</li>
+          <li><b>الإمكانات والدليل.</b> تقييم 12.7 مليار دولار (2026)، وجمع 1.5 مليار دولار في الجولة G، واختيار لبرنامج <bdi>CCA</bdi>.</li>
+        </ul>
+      </article>
+
+      <article class="w">
+        <h3>الضعف</h3>
+        <ul>
+          <li><b>الاعتماد على عقود الدفاع.</b> الإيرادات تتبع البرامج والميزانيات الأمريكية.</li>
+          <li><b>التكلفة والاعتماد.</b> إثبات سلامة طيار مستقل يطيل دورات البيع.</li>
+          <li><b>طيار وليس حوكمة.</b> لا يتعامل <bdi>Hivemind</bdi> أصلاً مع الانتخاب أو النصاب أو الحقب.</li>
+          <li><b>سوق محدودة.</b> قلة من المشترين يستطيعون تحمّل هذه التكلفة وهذه المدد.</li>
+        </ul>
+      </article>
+
+      <article class="o">
+        <h3>الفرص</h3>
+        <ul>
+          <li><b>إعادة التسليح والطائرات التعاونية.</b> برنامج <bdi>CCA</bdi> وعقيدة الأسراب يخلقان طلبًا هيكليًا.</li>
+          <li><b>أوروبا.</b> السيادة وميزانيات الدفاع الأوروبية تفتح سوقًا ثانية.</li>
+          <li><b>ترخيص البرمجيات.</b> يمكن أن يصبح <bdi>Hivemind Enterprise</bdi> معيارًا للمصنّعين.</li>
+          <li><b>الانتقال إلى المدني.</b> التفتيش والإنقاذ ورسم الخرائط: للاستقلالية من دون <bdi>GPS</bdi> استخدامات خارج الدفاع.</li>
+        </ul>
+      </article>
+
+      <article class="t">
+        <h3>التهديدات</h3>
+        <ul>
+          <li><b>منافسة ممولة بقوة.</b> <bdi>Anduril</bdi> (61 مليار دولار) والمجموعات الكبرى لديها موارد وعلاقات مؤسسية.</li>
+          <li><b>تنظيم الأسلحة المستقلة.</b> النقاشات الأخلاقية وضوابط التصدير قد تعرقل بعض الأسواق.</li>
+          <li><b>خطر السمعة.</b> الارتباط بالأنظمة القاتلة يثير الانقسام لدى الشركاء المدنيين.</li>
+          <li><b>حرب المواهب والاختراق.</b> المهندسون مطلوبون بشدة؛ والأسراب منخفضة التكلفة قد تجعل الطيار عاديًا.</li>
+        </ul>
+      </article>
+    </div>
+
+    <p class="verdict">
+      <b>القراءة:</b> تمتلك <bdi>Shield AI</bdi> أكثر مكوّنات الاستقلالية إثباتًا
+      بين الثلاثة. لكن نموذجها يبقى طيارًا لكل منصة: تبقى حوكمة الشبكة المساحة
+      الخاصة بـ <bdi>NEXUS AI</bdi>.
+    </p>
+  </div>
+  <span class="foot">NEXUS AI · ملف المشروع · ديسمبر 2026</span>
+  <span class="num">03 / 04</span>
+</section>
+
+<!-- ================= PAGE 4 ================= -->
+<section class="slide p4">
+  <div class="inner">
+    <div class="topbar">
+      <span class="brand"><span class="dot"></span>NEXUS AI</span>
+      <span>04 · الخلاصة</span>
+    </div>
+
+    <div class="final-grid">
+      <div class="final-copy">
+        <p class="kicker">ما يجب تذكّره</p>
+        <h2>السرب ليس أسطولًا إضافيًا، بل <span>مشكلة تنسيق موزّع</span>.</h2>
+        <p class="lead">
+          ثلاثة دروس لـ <bdi>NEXUS AI</bdi>، من قراءة السوق وتحليل SWOT
+          لـ <bdi>Shield AI</bdi>.
+        </p>
+
+        <div class="takeaways">
+          <div class="takeaway">
+            <p class="n">01</p>
+            <h3>البرمجيات هي ساحة المعركة</h3>
+            <p><bdi>Hivemind</bdi> يُظهر أن الطيار المستقل يمكن أن يصبح مكوّنًا قابلًا لإعادة الاستخدام يُباع للمصنّعين. تتركّز القيمة في البرمجيات، لا في هيكل الطائرة.</p>
+          </div>
+          <div class="takeaway">
+            <p class="n">02</p>
+            <h3>الصمود يُثبت</h3>
+            <p>الطيار الذي يحلّق من دون <bdi>GPS</bdi> أو رابط يثبت قيمته عبر سيناريوهات قابلة للتكرار. على <bdi>NEXUS</bdi> أن يقدّم العرض نفسه لحوكمة الشبكة.</p>
+          </div>
+          <div class="takeaway">
+            <p class="n">03</p>
+            <h3>الحوكمة عامل تمييز</h3>
+            <p><bdi>Shield AI</bdi> تجهّز منصات؛ أما <bdi>NEXUS</bdi> فيعالج انتخاب المنسّق والنصاب والحقب. هذه هي المساحة التي يشغلها المشروع أمام الشركات الثلاث.</p>
+          </div>
+        </div>
+
+        <div class="p4-box">
+          <p class="n">في جملة واحدة</p>
+          <p>
+            يقترح <bdi>NEXUS AI</bdi> إطارًا تصميميًا: انتخاب منسّق من دون تمزّق،
+            وتأريخ الرصد، وعزل عقدة من دون جعلها خطرة، وإثبات أن العطل قابل للتجاوز.
+          </p>
+        </div>
+      </div>
+
+      <div class="final-side">
+        <img src="img/drone-detail.jpg" alt="تفصيل لطائرة رباعية المراوح مزوّدة بكاميرا على حامل" />
+        <div class="side-box">
+          <h4>الحدود والمنهج</h4>
+          <p>
+            الأرقام مستمدة من الاتصالات العامة للشركات (ديسمبر 2026) ولم تُدقّق.
+            <bdi>NEXUS AI</bdi> مفهوم ومحاكاة: لا يشكّل نظام طيران ولا عرضًا
+            تجاريًا. لا صلة له بالشركات المذكورة.
+          </p>
+        </div>
+
+        <h4 style="font-family:var(--font-body);font-size:9px;font-weight:600;color:var(--faint);margin-top:10px">المصادر</h4>
+        <ul class="sources">
+          <li><b>Shield AI</b> — Hivemind · <a href="https://shield.ai/hivemind" dir="ltr">shield.ai/hivemind</a></li>
+          <li><b>Shield AI</b> — الجولة G بقيمة 12.7 مليار دولار، مارس 2026</li>
+          <li><b>Shield AI</b> — برنامج <bdi>CCA</bdi> للقوات الجوية الأمريكية</li>
+          <li><b>Anduril</b> — Lattice for Mission Autonomy · <a href="https://www.anduril.com/lattice/mission-autonomy" dir="ltr">anduril.com</a></li>
+          <li><b>Anduril</b> — الجولة H بقيمة 61 مليار دولار، مايو 2026</li>
+          <li><b>Auterion</b> — AuterionOS · <a href="https://auterion.com/product/auterion-os/" dir="ltr">auterion.com</a></li>
+          <li><b>Auterion</b> — Nemyx · <a href="https://auterion.com/product/nemyx" dir="ltr">auterion.com</a></li>
+          <li><b>Auterion</b> — الجولة B بقيمة 130 مليون دولار، سبتمبر 2025</li>
+          <li><b>NEXUS AI</b> — وثائق المشروع (README, ARCHITECTURE.md)</li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="final-quote">
+      «لم يعد السؤال كم عدد الطائرات المسيّرة، بل <span>ما الذي يبقى عندما يختفي نصف الشبكة</span>.»
+    </p>
+  </div>
+  <span class="foot">NEXUS AI · ملف المشروع · ديسمبر 2026</span>
+  <span class="num">04 / 04</span>
+</section>
+
+</body>
+</html>

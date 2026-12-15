@@ -710,6 +710,7 @@ html.js-anim .reveal.is-visible { opacity: 1; transform: none; }
 }
 .hero-note .icon { width: 14px; height: 14px; color: var(--faint); }
 .hero-note .link-button { font-size: inherit; }
+.hero-note + .hero-note { margin-top: 8px; }
 
 /* ---------- hero visual ---------- */
 

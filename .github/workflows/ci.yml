@@ -15,7 +15,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          for f in index.html favicon.svg LICENSE robots.txt sitemap.xml README.md assets/app.js assets/styles.css assets/vendor/three.min.js assets/fonts/fonts.css; do
+          for f in index.html favicon.svg LICENSE robots.txt sitemap.xml README.md assets/app.js assets/styles.css assets/vendor/three.min.js assets/fonts/fonts.css dossier/NEXUS-AI-projet-arabe.pdf dossier/source/NEXUS-AI-dossier-4pages-ar.html; do
             test -s "$f" || { echo "missing: $f"; exit 1; }
           done
           echo "files ok"

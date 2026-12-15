@@ -1,8 +1,24 @@
 # NEXUS AI upgrade notes
 
-This document records the v2 upgrade applied to the original single-page prototype, the v3 3D-map visual overhaul, the v4 distributed-architecture upgrade, the v5 physical-world/mission-AI upgrade, the v6 reusable drone-system extraction, the v6.1 performance/accessibility pass, the v6.2 scene-realism pass, the v6.3 street-and-block pass, the v6.19 AI-assistant pass and the v6.20 conversational-assistant pass. The app remains dependency-free at runtime: plain JavaScript, local fonts and a locally vendored Three.js r128.
+This document records the v2 upgrade applied to the original single-page prototype, the v3 3D-map visual overhaul, the v4 distributed-architecture upgrade, the v5 physical-world/mission-AI upgrade, the v6 reusable drone-system extraction, the v6.1 performance/accessibility pass, the v6.2 scene-realism pass, the v6.3 street-and-block pass, the v6.19 AI-assistant pass, the v6.20 conversational-assistant pass, the v6.21 interface pass and the v6.21.1 dossier release. The app remains dependency-free at runtime: plain JavaScript, local fonts and a locally vendored Three.js r128.
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
+
+## v6.21.1 – project dossier on the site
+
+The 4-page project dossier is now published with the project. No simulation
+code changed.
+
+- **Dossier download** – the hero's document note and the footer's Proposal
+  column link to [`dossier/NEXUS-AI-projet-arabe.pdf`](../dossier/NEXUS-AI-projet-arabe.pdf):
+  four 16:9 pages covering NEXUS AI, three comparable companies (Shield AI,
+  Anduril Industries, Auterion), a SWOT of Shield AI and a synthesis with
+  sources.
+- **Editable source** – the print-ready HTML and its two illustrations live in
+  `dossier/source/`, so the PDF can be re-rendered from Chrome without extra
+  tooling.
+- The PDF is entirely in Arabic, right-to-left, with the same navy/cyan visual
+  language as the site.
 
 ## v6.21.0 – a calmer, more honest interface
 
