@@ -118,7 +118,8 @@ Reset keeps the current seed, scenario, map, and situation, so a run can be repl
 ```text
 index.html
 favicon.svg
-LICENSE
+LICENSE                    (MIT)
+THIRD_PARTY_NOTICES.md
 robots.txt
 sitemap.xml
 .github/
@@ -143,3 +144,7 @@ dossier/
 ## Notes
 
 This is a concept and simulation, not a flight-control system. All behavior runs locally in the browser and is intended for explaining the architecture and testing failure scenarios.
+
+## License
+
+Released under the [MIT License](LICENSE). Bundled third-party components and fonts are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

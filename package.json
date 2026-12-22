@@ -3,6 +3,16 @@
   "version": "6.21.1",
   "private": true,
   "description": "Interactive engineering proposal and live 3D command center for a self-healing distributed drone network.",
+  "license": "MIT",
+  "author": "H1X4X",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/H1X4X/nexus-ai.git"
+  },
+  "homepage": "https://h1x4x.github.io/nexus-ai/",
+  "bugs": {
+    "url": "https://github.com/H1X4X/nexus-ai/issues"
+  },
   "type": "module",
   "scripts": {
     "check": "node --check assets/drone-system.js && node --check assets/app.js",
