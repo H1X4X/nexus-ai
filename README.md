@@ -11,6 +11,7 @@ The site combines the full proposal with a working browser-based simulation: a 7
 - **Engineering proposal** — architecture, operating process, self-healing behavior, shared map, storage, human supervision, security, applications, challenges, roadmap, and vision.
 - **Live command center** — an interactive 3D mesh simulator with topology view, camera presets, layer controls, node inspector, event log, four scenarios, a telemetry history chart, and keyboard shortcuts.
 - **Focus mode** — hide the proposal and expand the simulator to a near full-screen command console, with one button or the `F` key.
+- **Full screen** — the **Full screen** button (or `Shift+F`) puts the live command center on the whole monitor using the browser's full-screen API, with side panels scrolling in their own columns and the 3D stage resizing to the display.
 - **Reproducible runs** — seeded scenarios with shareable links, JSON/CSV export and a captioned PNG snapshot of the current view.
 - **Shared environmental map** — 8 doubled battlefield maps with terrain, water, forests, warehouse and apartment buildings, roads, 6 situations, and live/stale/lost feature freshness.
 - **Mission-driven fleet** — waypoint routes, heading- and line-of-sight-aware sensing, obstacle avoidance, wind drift, takeoff/cruise/survey/RTL/landing modes and battery-aware decisions.
@@ -76,6 +77,7 @@ The full API is documented in [`docs/DRONE_SYSTEM.md`](docs/DRONE_SYSTEM.md). Te
 - **.** — single-step one frame while paused (pauses automatically if running)
 - **R** — reset
 - **F** — toggle focus mode (hide the proposal, expand the simulator)
+- **Shift+F** — toggle full screen: the command center fills the whole monitor (same as the **Full screen** button in the ops top bar); `Esc` or the button exits
 - **1–4** — switch camera presets (`1` Overview, `2` Top-down, `3` East front, `4` Orbit)
 - **Arrow keys** — orbit (←→ yaw, ↑ top-down / ↓ horizon), **+ / −** zoom, **0** back to Overview (active while the simulator is on screen)
 - **Esc** — clear the current selection

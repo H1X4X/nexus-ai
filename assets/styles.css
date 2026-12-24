@@ -3615,6 +3615,15 @@ kbd {
 }
 #sim-step[aria-pressed="true"] { border-color: rgba(251, 191, 36, 0.4); color: var(--amber); }
 
+#sim-fullscreen .icon-collapse-only { display: none; }
+#sim-fullscreen[aria-pressed="true"] {
+  border-color: rgba(34, 211, 238, 0.5);
+  background: rgba(34, 211, 238, 0.12);
+  color: var(--cyan-2);
+}
+#sim-fullscreen[aria-pressed="true"] .icon-expand-only { display: none; }
+#sim-fullscreen[aria-pressed="true"] .icon-collapse-only { display: block; }
+
 /* Focus mode: hide the essay, expand the live simulator. */
 body.focus-mode .site-header,
 body.focus-mode .site-footer,
@@ -3633,6 +3642,58 @@ body.focus-mode .ops-left,
 body.focus-mode .ops-right { display: none; }
 body.focus-mode .ops-topbar { position: sticky; top: 0; z-index: 5; }
 body.focus-mode .canvas-wrap { height: calc(100vh - 260px); min-height: 420px; }
+
+/* Full screen: the command center fills the monitor (native API, or a fixed
+   window-filling fallback when the browser refuses the request). */
+body.sim-fullscreen { overflow: hidden; }
+body.sim-fullscreen #ops {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #050b13;
+}
+#ops:fullscreen::backdrop { background: #050b13; }
+body.sim-fullscreen #ops .ops-topbar { flex: 0 0 auto; }
+body.sim-fullscreen #ops .ops-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+body.sim-fullscreen #ops .ops-left,
+body.sim-fullscreen #ops .ops-right {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+body.sim-fullscreen #ops .ops-left > .ops-panel,
+body.sim-fullscreen #ops .ops-right > .ops-panel { flex: 0 0 auto; }
+body.sim-fullscreen #ops .fleet-list { max-height: none; overflow: visible; }
+body.sim-fullscreen #ops .ops-stage { min-height: 0; overflow-y: auto; }
+body.sim-fullscreen #ops .ops-stage > :not(.canvas-wrap) { flex-shrink: 0; }
+body.sim-fullscreen #ops .canvas-wrap { height: auto; min-height: 320px; flex: 1 1 auto; }
+
+@media (max-width: 1080px) {
+  /* Narrow screens: full screen shows the stage alone, like focus mode. */
+  body.sim-fullscreen #ops .ops-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "stage";
+  }
+  body.sim-fullscreen #ops .ops-left,
+  body.sim-fullscreen #ops .ops-right { display: none; }
+  body.sim-fullscreen #ops .ops-stage { overflow-y: auto; }
+  body.sim-fullscreen #ops .canvas-wrap { flex: 0 0 auto; height: 56vh; min-height: 300px; }
+}
 
 @media (max-width: 1080px) {
   body.focus-mode .canvas-wrap { height: calc(100vh - 240px); }

@@ -172,6 +172,24 @@ test("v2 UI, logic and styles are all present", () => {
   assert.ok(css.includes("body.focus-mode"), "missing focus-mode styles");
 });
 
+test("v6.22 full-screen simulator is wired", () => {
+  for (const id of ["sim-fullscreen", "i-expand", "i-collapse"]) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  for (const fn of ["toggleSimFullscreen", "syncSimFullscreen", "simFullscreenElement"]) {
+    assert.ok(new RegExp(`function ${fn}\\(`).test(js), `missing ${fn}()`);
+  }
+  assert.match(js, /requestFullscreen/);
+  assert.match(js, /fullscreenchange/);
+  assert.match(js, /e\.shiftKey/);
+  assert.ok(css.includes("#sim-fullscreen[aria-pressed=\"true\"]"), "missing fullscreen button state styles");
+  assert.ok(css.includes("#ops:fullscreen"), "missing fullscreen backdrop styles");
+  assert.ok(css.includes("body.sim-fullscreen #ops"), "missing fullscreen layout styles");
+  assert.match(js, /enterSimWindowFullscreen/, "missing window-filling fullscreen fallback");
+  assert.ok(html.includes("<kbd>Shift</kbd>+<kbd>F</kbd> full screen"), "shortcut legend missing full screen");
+  assert.ok(readme.includes("Shift+F"), "README missing full-screen shortcut");
+});
+
 test("v4 distributed architecture hooks are present", () => {
   for (const id of [
     "arch-status", "arch-levels", "arch-authority", "arch-heartbeats",

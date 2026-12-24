@@ -1,8 +1,26 @@
 # NEXUS AI upgrade notes
 
-This document records the v2 upgrade applied to the original single-page prototype, the v3 3D-map visual overhaul, the v4 distributed-architecture upgrade, the v5 physical-world/mission-AI upgrade, the v6 reusable drone-system extraction, the v6.1 performance/accessibility pass, the v6.2 scene-realism pass, the v6.3 street-and-block pass, the v6.19 AI-assistant pass, the v6.20 conversational-assistant pass, the v6.21 interface pass and the v6.21.1 dossier release. The app remains dependency-free at runtime: plain JavaScript, local fonts and a locally vendored Three.js r128.
+This document records the v2 upgrade applied to the original single-page prototype, the v3 3D-map visual overhaul, the v4 distributed-architecture upgrade, the v5 physical-world/mission-AI upgrade, the v6 reusable drone-system extraction, the v6.1 performance/accessibility pass, the v6.2 scene-realism pass, the v6.3 street-and-block pass, the v6.19 AI-assistant pass, the v6.20 conversational-assistant pass, the v6.21 interface pass, the v6.21.1 dossier release and the v6.22 full-screen simulator. The app remains dependency-free at runtime: plain JavaScript, local fonts and a locally vendored Three.js r128.
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
+
+## v6.22.0 – full-screen simulator
+
+The command center can now take over the whole monitor. Simulation logic and
+public APIs are unchanged.
+
+- **Full screen button** – the ops toolbar has a **Full screen** control that
+  puts the live command center (`#ops`) into the browser's native full screen
+  and fills the display edge to edge. The fleet and fault panels, outcomes,
+  event log and metrics stay available and scroll inside their own columns.
+- **Shift+F** – same action from the keyboard; `F` still toggles focus mode.
+  `Esc` (handled by the browser) or the button leaves full screen.
+- **Graceful fallback** – browsers without the Fullscreen API, or a refused
+  request, fall back to focus mode with a short toast.
+- **Resize on entry and exit** – the 2D/3D canvases and the telemetry chart
+  re-measure on `fullscreenchange`, so the stage stays sharp at any resolution.
+- **No default change** – the page layout is untouched; full screen only runs
+  when the visitor asks for it.
 
 ## v6.21.1 – project dossier on the site
 

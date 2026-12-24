@@ -1478,6 +1478,7 @@
     simStep: $("#sim-step"),
     simReset: $("#sim-reset"),
     simFocus: $("#sim-focus"),
+    simFullscreen: $("#sim-fullscreen"),
     metricsChart: $("#metrics-chart"),
     runSnapshot: $("#run-snapshot"),
     fleetList: $("#fleet-list"),
@@ -3658,6 +3659,66 @@
     };
     requestAnimationFrame(reflow);
     setTimeout(reflow, 320);
+  }
+
+  let simPseudoFullscreen = false;
+
+  function simFullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  function syncSimFullscreen() {
+    const native = !!el.stage && simFullscreenElement() === el.stage;
+    const on = native || simPseudoFullscreen;
+    document.body.classList.toggle("sim-fullscreen", on);
+    if (el.simFullscreen) {
+      el.simFullscreen.setAttribute("aria-pressed", String(on));
+      const label = el.simFullscreen.querySelector("span");
+      if (label) label.textContent = on ? "Exit full screen" : "Full screen";
+      el.simFullscreen.title = on
+        ? "Exit full screen (Esc or Shift+F)"
+        : "Full screen — fill your whole screen with the simulator (Shift+F)";
+    }
+    const reflow = () => {
+      resizeCanvas();
+      resizeThree();
+      drawTelemetryChart();
+    };
+    requestAnimationFrame(reflow);
+    setTimeout(reflow, 140);
+    setTimeout(reflow, 420);
+  }
+
+  function enterSimWindowFullscreen() {
+    if (simPseudoFullscreen) return;
+    simPseudoFullscreen = true;
+    syncSimFullscreen();
+    toast("Full screen filled the browser window. Press F11 for the whole monitor.", "warn");
+  }
+
+  function toggleSimFullscreen() {
+    if (!el.stage) return;
+    if (simFullscreenElement() === el.stage) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) exit.call(document);
+      return;
+    }
+    if (simPseudoFullscreen) {
+      simPseudoFullscreen = false;
+      syncSimFullscreen();
+      return;
+    }
+    const request = el.stage.requestFullscreen || el.stage.webkitRequestFullscreen;
+    if (!request) {
+      enterSimWindowFullscreen();
+      return;
+    }
+    try {
+      const result = request.call(el.stage);
+      if (result && typeof result.catch === "function") result.catch(enterSimWindowFullscreen);
+    } catch (err) {
+      enterSimWindowFullscreen();
+    }
   }
 
   function rerollSeed() {
@@ -9753,6 +9814,9 @@
     if (el.runSnapshot) el.runSnapshot.addEventListener("click", exportSnapshot);
     if (el.simStep) el.simStep.addEventListener("click", stepSimulation);
     if (el.simFocus) el.simFocus.addEventListener("click", toggleFocus);
+    if (el.simFullscreen) el.simFullscreen.addEventListener("click", toggleSimFullscreen);
+    document.addEventListener("fullscreenchange", syncSimFullscreen);
+    document.addEventListener("webkitfullscreenchange", syncSimFullscreen);
     if (el.runDrill) el.runDrill.addEventListener("click", runDrill);
     if (el.aiOrderForm) {
       el.aiOrderForm.addEventListener("submit", (e) => {
@@ -10009,7 +10073,8 @@
         resetSim();
       } else if (e.key === "f" || e.key === "F") {
         e.preventDefault();
-        toggleFocus();
+        if (e.shiftKey) toggleSimFullscreen();
+        else toggleFocus();
       } else if (e.key === "." || e.key === ">") {
         e.preventDefault();
         stepSimulation();
@@ -10035,7 +10100,10 @@
         else if (e.key === "-" || e.key === "_") state.camGoal.dist = clamp(state.camGoal.dist * 1.18, WORLD.minCameraDist, WORLD.maxCameraDist);
         else if (e.key === "0") setCamera("overview");
       } else if (e.key === "Escape") {
-        if (state.taskMode) {
+        if (simPseudoFullscreen) {
+          simPseudoFullscreen = false;
+          syncSimFullscreen();
+        } else if (state.taskMode) {
           disarmTask();
           toast("Task cancelled.", "");
         } else if (state.selected) {

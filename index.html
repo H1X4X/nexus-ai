@@ -169,6 +169,8 @@
     <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
     <circle cx="12" cy="12" r="2.5" />
   </symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></symbol>
+  <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></symbol>
   <symbol id="i-step" viewBox="0 0 24 24">
     <path d="M7 5.5 16 12l-9 6.5v-13Z" /><path d="M18.5 5v14" />
   </symbol>
@@ -193,7 +195,7 @@
       <a href="#roadmap">Roadmap</a>
     </nav>
     <div class="header-actions">
-      <span class="version-pill">v6.21.1 · interactive</span>
+      <span class="version-pill">v6.22.0 · interactive</span>
       <a class="btn btn-primary btn-sm header-cta" href="#simulator"><svg class="icon"><use href="#i-play" /></svg>Launch simulator</a>
       <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open menu">
         <svg class="icon icon-open"><use href="#i-menu" /></svg>
@@ -221,7 +223,7 @@
     <div class="hero-gridlines" aria-hidden="true"></div>
     <div class="container hero-grid">
       <div class="hero-copy">
-        <p class="hero-eyebrow"><span class="live-dot" aria-hidden="true"></span>Concept document · v6.21.1 · interactive edition</p>
+        <p class="hero-eyebrow"><span class="live-dot" aria-hidden="true"></span>Concept document · v6.22.0 · interactive edition</p>
         <h1 id="hero-title">NEXUS <span class="grad-text">AI</span></h1>
         <p class="hero-sub">Distributed Intelligent<br />Drone Network</p>
         <p class="hero-lead">A scalable fleet of AI drones that think locally, share what they learn, and keep working when links fail. Explore the full engineering proposal — then break the network yourself in the live command center.</p>
@@ -635,6 +637,11 @@
             <button class="tool-button" id="sim-focus" type="button" aria-pressed="false" title="Focus mode — hide the proposal and expand the simulator (F)">
               <svg class="icon"><use href="#i-focus" /></svg><span>Focus</span>
             </button>
+            <button class="tool-button" id="sim-fullscreen" type="button" aria-pressed="false" title="Full screen — fill your whole screen with the simulator (Shift+F)">
+              <svg class="icon icon-expand-only"><use href="#i-expand" /></svg>
+              <svg class="icon icon-collapse-only"><use href="#i-collapse" /></svg>
+              <span>Full screen</span>
+            </button>
           </div>
         </div>
 
@@ -840,7 +847,7 @@
         <div class="note"><span class="note-num">03</span><p><strong>Lose a drone.</strong> Switch to the command center and click any node. Stale observations keep their last known position, clearly marked with their age.</p></div>
         <div class="note"><span class="note-num">04</span><p><strong>Comms blackout.</strong> Interference, a storm partition and a lost drone arrive together. Watch the telemetry history show connectivity drop and buffered records climb before the mesh recovers.</p></div>
       </div>
-      <p class="sim-shortcuts reveal"><span class="mono">KEYBOARD</span> <kbd>Space</kbd> pause · <kbd>.</kbd> step · <kbd>R</kbd> reset · <kbd>F</kbd> focus · <kbd>T</kbd> task · <kbd>1–4</kbd> camera · <kbd>←→↑↓</kbd> orbit · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>0</kbd> overview · <kbd>Esc</kbd> deselect</p>
+      <p class="sim-shortcuts reveal"><span class="mono">KEYBOARD</span> <kbd>Space</kbd> pause · <kbd>.</kbd> step · <kbd>R</kbd> reset · <kbd>F</kbd> focus · <kbd>Shift</kbd>+<kbd>F</kbd> full screen · <kbd>T</kbd> task · <kbd>1–4</kbd> camera · <kbd>←→↑↓</kbd> orbit · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>0</kbd> overview · <kbd>Esc</kbd> deselect</p>
     </div>
   </section>
 
@@ -1258,7 +1265,7 @@
         <span class="brand-copy"><strong>NEXUS AI</strong><small>Distributed drone network</small></span>
       </a>
       <p>A distributed intelligent drone network for civilian monitoring, search and rescue, and disaster response. Designed to keep working when individual devices or links do not.</p>
-      <span class="footer-version">Concept document · v6.21.1 · interactive edition</span>
+      <span class="footer-version">Concept document · v6.22.0 · interactive edition</span>
     </div>
     <div class="footer-col">
       <h3>Proposal</h3>
