@@ -9658,6 +9658,41 @@
     const mobile = $("#mobile-nav");
     const navLinks = $$(".primary-nav a, .mobile-nav a");
     const sections = $$("main section[id]");
+    const primaryNav = $(".primary-nav");
+    const navIndicator = primaryNav ? primaryNav.querySelector(".nav-indicator") : null;
+    const primaryLinks = primaryNav ? $$("a", primaryNav) : [];
+    let currentLink = null;
+    let hoverLink = null;
+
+    const placeIndicator = (link) => {
+      if (!navIndicator) return;
+      if (!link || !link.offsetWidth) {
+        navIndicator.style.setProperty("--nav-o", "0");
+        return;
+      }
+      navIndicator.style.setProperty("--nav-x", (link.offsetLeft + 12) + "px");
+      navIndicator.style.setProperty("--nav-w", Math.max(0, link.offsetWidth - 24) + "px");
+      navIndicator.style.setProperty("--nav-o", "1");
+    };
+
+    primaryLinks.forEach((a) => {
+      a.addEventListener("mouseenter", () => {
+        hoverLink = a;
+        placeIndicator(a);
+      });
+      a.addEventListener("mouseleave", () => {
+        if (hoverLink === a) hoverLink = null;
+        placeIndicator(currentLink);
+      });
+      a.addEventListener("focus", () => {
+        hoverLink = a;
+        placeIndicator(a);
+      });
+      a.addEventListener("blur", () => {
+        if (hoverLink === a) hoverLink = null;
+        placeIndicator(currentLink);
+      });
+    });
 
     const closeMenu = () => {
       if (!menuToggle || !mobile) return;
@@ -9694,9 +9729,13 @@
         navLinks.forEach((a) => {
           a.classList.toggle("is-current", a.getAttribute("href") === current);
         });
+        currentLink = primaryLinks.find((a) => a.getAttribute("href") === current) || null;
+        placeIndicator(hoverLink || currentLink);
       });
     };
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    window.addEventListener("load", onScroll, { once: true });
     onScroll();
     window.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
@@ -9710,7 +9749,9 @@
   function setupReveal() {
     document.documentElement.classList.add("js-anim");
     // SMIL packets are decorative motion; a reduced-motion visitor gets the static frame.
+    // Remove the whole packet marker, not just its motion, so it cannot rest at (0, 0).
     if (reducedMotion && document.querySelectorAll) {
+      document.querySelectorAll(".map-art .packet").forEach((node) => node.remove());
       document.querySelectorAll("animateMotion").forEach((node) => node.remove());
     }
     const nodes = $$(".reveal");
@@ -9728,12 +9769,12 @@
           }
         }
       },
-      { threshold: 0.08, rootMargin: "0px 0px -34px 0px" }
+      { threshold: 0.06, rootMargin: "0px 0px -28px 0px" }
     );
     nodes.forEach((node) => {
       const siblings = Array.from(node.parentElement.children).filter((c) => c.classList.contains("reveal"));
       const index = siblings.indexOf(node);
-      node.style.setProperty("--reveal-delay", Math.min(index, 5) * 55 + "ms");
+      node.style.setProperty("--reveal-delay", Math.min(index, 5) * 45 + "ms");
       io.observe(node);
     });
   }

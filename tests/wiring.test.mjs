@@ -190,6 +190,22 @@ test("v6.22 full-screen simulator is wired", () => {
   assert.ok(readme.includes("Shift+F"), "README missing full-screen shortcut");
 });
 
+test("v6.23 map labels and smooth-motion polish are wired", () => {
+  assert.equal((html.match(/class="obs-sub"/g) || []).length, 4, "map observation sub-labels must be SVG <text> elements");
+  assert.equal(/<small\s+x=/.test(html), false, "no <small> elements inside the map SVG");
+  assert.ok(html.includes('class="nav-indicator"'), "missing sliding nav indicator");
+  assert.match(js, /placeIndicator/);
+  assert.match(js, /nav-indicator/);
+  assert.match(css, /\.nav-indicator\s*\{/);
+  assert.equal(/\.primary-nav a::after/.test(css), false, "old per-link underline should be replaced by the indicator");
+  assert.match(css, /--ease-out:/);
+  assert.match(css, /\.mobile-nav\.is-open/);
+  assert.match(css, /\.observation text\.obs-sub/);
+  assert.match(js, /\.map-art \.packet/);
+  assert.ok(css.includes(".map-art .packet { display: none; }"), "reduced motion should hide map packet markers");
+  assert.equal(/html\.js-anim \.reveal\s*\{[^}]*will-change/s.test(css), false, "reveal blocks must not keep permanent will-change");
+});
+
 test("v4 distributed architecture hooks are present", () => {
   for (const id of [
     "arch-status", "arch-levels", "arch-authority", "arch-heartbeats",

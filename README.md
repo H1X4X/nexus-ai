@@ -12,6 +12,7 @@ The site combines the full proposal with a working browser-based simulation: a 7
 - **Live command center** — an interactive 3D mesh simulator with topology view, camera presets, layer controls, node inspector, event log, four scenarios, a telemetry history chart, and keyboard shortcuts.
 - **Focus mode** — hide the proposal and expand the simulator to a near full-screen command console, with one button or the `F` key.
 - **Full screen** — the **Full screen** button (or `Shift+F`) puts the live command center on the whole monitor using the browser's full-screen API, with side panels scrolling in their own columns and the 3D stage resizing to the display.
+- **Smooth motion** — a single gradient underline glides between the active and hovered nav links, scroll reveals use a soft ease-out curve without per-block `will-change`, the mobile menu fades and slides, the primary button has a light sweep, and cards lift with a soft glow. Everything respects `prefers-reduced-motion`.
 - **Reproducible runs** — seeded scenarios with shareable links, JSON/CSV export and a captioned PNG snapshot of the current view.
 - **Shared environmental map** — 8 doubled battlefield maps with terrain, water, forests, warehouse and apartment buildings, roads, 6 situations, and live/stale/lost feature freshness.
 - **Mission-driven fleet** — waypoint routes, heading- and line-of-sight-aware sensing, obstacle avoidance, wind drift, takeoff/cruise/survey/RTL/landing modes and battery-aware decisions.

@@ -1,8 +1,31 @@
 # NEXUS AI upgrade notes
 
-This document records the v2 upgrade applied to the original single-page prototype, the v3 3D-map visual overhaul, the v4 distributed-architecture upgrade, the v5 physical-world/mission-AI upgrade, the v6 reusable drone-system extraction, the v6.1 performance/accessibility pass, the v6.2 scene-realism pass, the v6.3 street-and-block pass, the v6.19 AI-assistant pass, the v6.20 conversational-assistant pass, the v6.21 interface pass, the v6.21.1 dossier release and the v6.22 full-screen simulator. The app remains dependency-free at runtime: plain JavaScript, local fonts and a locally vendored Three.js r128.
+This document records the v2 upgrade applied to the original single-page prototype, the v3 3D-map visual overhaul, the v4 distributed-architecture upgrade, the v5 physical-world/mission-AI upgrade, the v6 reusable drone-system extraction, the v6.1 performance/accessibility pass, the v6.2 scene-realism pass, the v6.3 street-and-block pass, the v6.19 AI-assistant pass, the v6.20 conversational-assistant pass, the v6.21 interface pass, the v6.21.1 dossier release, the v6.22 full-screen simulator and the v6.23 visual/motion polish. The app remains dependency-free at runtime: plain JavaScript, local fonts and a locally vendored Three.js r128.
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
+
+## v6.23.0 – visual polish and smoother motion
+
+A design pass across the proposal page: fix the broken map labels, make the
+navigation feel alive, and take weight off the scroll animations. No simulation
+logic changed.
+
+- **Map labels fixed** – the observation sub-labels (`confirmed 2s ago`,
+  `source D04`, `relayed · 14s`, `last seen 46s ago`) were SVG `<small>`
+  elements, which browsers do not position as text; they collapsed into one
+  overlapping row at the bottom of the map. They are now proper `<text>`
+  elements in faint mono type under each observation.
+- **Sliding nav underline** – one gradient indicator glides between the active
+  and hovered nav links instead of an underline popping on and off.
+- **Smoother scrolling** – reveal animations no longer pin `will-change` on
+  every block (less GPU memory on a 16,000 px page), use a softer ease-out
+  curve with a shorter travel, and stagger at 45 ms.
+- **Smooth mobile menu** – the menu now fades and slides in and out with
+  visibility transitions instead of toggling `display: none`.
+- **Hover polish** – the primary button gets a slow light sweep; the hero
+  gradient drifts gently; content cards lift with a soft cyan glow.
+- **Header transitions** – the scrolled header now animates its shadow along
+  with the blurred background and hairline.
 
 ## v6.22.0 – full-screen simulator
 
