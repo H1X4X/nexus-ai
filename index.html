@@ -196,7 +196,7 @@
       <a href="#roadmap">Roadmap</a>
     </nav>
     <div class="header-actions">
-      <span class="version-pill">v6.23.0 · interactive</span>
+      <span class="version-pill">v6.24.0 · interactive</span>
       <a class="btn btn-primary btn-sm header-cta" href="#simulator"><svg class="icon"><use href="#i-play" /></svg>Launch simulator</a>
       <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open menu">
         <svg class="icon icon-open"><use href="#i-menu" /></svg>
@@ -222,9 +222,12 @@
     <div class="hero-glow hero-glow-a"></div>
     <div class="hero-glow hero-glow-b"></div>
     <div class="hero-gridlines" aria-hidden="true"></div>
+    <div class="hero-horizon" aria-hidden="true"></div>
+    <svg class="hero-bolt hero-bolt-a" viewBox="0 0 120 340" aria-hidden="true"><path d="M82 0 24 158l44-14-34 196L114 128 68 144 82 0Z" /></svg>
+    <svg class="hero-bolt hero-bolt-b" viewBox="0 0 120 340" aria-hidden="true"><path d="M46 0 6 142l38-10-24 160 70-188-42 12L46 0Z" /></svg>
     <div class="container hero-grid">
       <div class="hero-copy">
-        <p class="hero-eyebrow"><span class="live-dot" aria-hidden="true"></span>Concept document · v6.23.0 · interactive edition</p>
+        <p class="hero-eyebrow"><span class="live-dot" aria-hidden="true"></span>Concept document · v6.24.0 · interactive edition</p>
         <h1 id="hero-title">NEXUS <span class="grad-text">AI</span></h1>
         <p class="hero-sub">Distributed Intelligent<br />Drone Network</p>
         <p class="hero-lead">A scalable fleet of AI drones that think locally, share what they learn, and keep working when links fail. Explore the full engineering proposal — then break the network yourself in the live command center.</p>
@@ -242,7 +245,7 @@
         <p class="hero-note"><svg class="icon"><use href="#i-download" /></svg>Written dossier: <a class="link-button" href="dossier/NEXUS-AI-projet-arabe.pdf" download>download the 4-page project dossier (Arabic PDF)</a></p>
       </div>
 
-      <div class="hero-visual" id="hero-visual" aria-label="Animated illustration of a connected drone mesh">
+      <div class="hero-visual" id="hero-visual" aria-label="Live 3D model of the NEXUS AI folding camera drone linked to a mesh network">
         <div class="mesh-art">
           <div class="mesh-ring mesh-ring-1"></div>
           <div class="mesh-ring mesh-ring-2"></div>
@@ -296,6 +299,10 @@
             </g>
             <text x="300" y="378" class="mesh-core-label">MAIN AI</text>
           </svg>
+          <canvas id="hero-drone-canvas" class="hero-drone-canvas" aria-hidden="true"></canvas>
+          <div class="hero-scan" aria-hidden="true"></div>
+          <div class="hero-callout hero-callout-a"><span></span>GIMBAL · EO/IR</div>
+          <div class="hero-callout hero-callout-b"><span></span>MESH LINK · 3 HOPS</div>
           <div class="float-card float-card-a">
             <span class="float-dot"></span>
             <div><strong>D07</strong><small>3 hops · active</small></div>
@@ -313,11 +320,11 @@
           </div>
         </div>
         <div class="hero-hud hero-hud-top">
-          <span><span class="live-dot"></span>LIVE MESH</span>
+          <span><span class="live-dot"></span>LIVE FLEET MODEL</span>
           <span class="mono">ALL SYSTEMS NOMINAL</span>
         </div>
         <div class="hero-hud hero-hud-bottom">
-          <span>MESH VISUALISER · ILLUSTRATIVE</span>
+          <span>NEXUS FLIGHT AIRFRAME · 3D MODEL</span>
           <span class="mono">T+00:25</span>
         </div>
       </div>
@@ -1266,7 +1273,7 @@
         <span class="brand-copy"><strong>NEXUS AI</strong><small>Distributed drone network</small></span>
       </a>
       <p>A distributed intelligent drone network for civilian monitoring, search and rescue, and disaster response. Designed to keep working when individual devices or links do not.</p>
-      <span class="footer-version">Concept document · v6.23.0 · interactive edition</span>
+      <span class="footer-version">Concept document · v6.24.0 · interactive edition</span>
     </div>
     <div class="footer-col">
       <h3>Proposal</h3>
@@ -1298,6 +1305,7 @@
 </footer>
 
 <script src="assets/vendor/three.min.js"></script>
+<script src="assets/vendor/GLTFLoader.js"></script>
 <script src="assets/drone-system.js"></script>
 <script src="assets/app.js"></script>
 </body>

@@ -4634,8 +4634,14 @@
     if (T && T.sunGlow) shared.add(T.sunGlow);
     if (T && T.envCube) shared.add(T.envCube);
     if (T && T.tex) for (const t of Object.values(T.tex)) shared.add(t);
+    // Cloned drone models share geometry with the cached GLB template, so a
+    // map rebuild must not dispose buffers the template still hands out.
+    const sharedGeo = new Set();
+    if (T && T.droneTemplate) {
+      T.droneTemplate.traverse((obj) => { if (obj.geometry) sharedGeo.add(obj.geometry); });
+    }
     group.traverse((obj) => {
-      if (obj.geometry) obj.geometry.dispose();
+      if (obj.geometry && !sharedGeo.has(obj.geometry)) obj.geometry.dispose();
       if (obj.material) {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const m of mats) {
@@ -4734,10 +4740,13 @@
     canvas.height = 256;
     const ctx = canvas.getContext("2d");
     const g = ctx.createLinearGradient(0, 0, 0, 256);
-    g.addColorStop(0, "#01040c");
-    g.addColorStop(0.42, "#071a2b");
-    g.addColorStop(0.72, "#123c50");
-    g.addColorStop(0.9, "#0a2230");
+    g.addColorStop(0, "#01030a");
+    g.addColorStop(0.36, "#041322");
+    g.addColorStop(0.6, "#0a283a");
+    g.addColorStop(0.73, "#164457");
+    g.addColorStop(0.8, "#2e4a55");
+    g.addColorStop(0.85, "#4a3a2c");
+    g.addColorStop(0.9, "#1c2a30");
     g.addColorStop(1, "#050b13");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 16, 256);
@@ -5056,11 +5065,11 @@
       const ctx = c.getContext("2d");
       const g = ctx.createLinearGradient(0, 0, 0, 64);
       if (i === 2) {
-        g.addColorStop(0, "#c4e0f2"); g.addColorStop(1, "#9cc2d8");
+        g.addColorStop(0, "#dbefff"); g.addColorStop(1, "#9fc4dc");
       } else if (i === 3) {
-        g.addColorStop(0, "#34423a"); g.addColorStop(1, "#1e2a24");
+        g.addColorStop(0, "#22302a"); g.addColorStop(1, "#111a16");
       } else {
-        g.addColorStop(0, "#adcbe0"); g.addColorStop(0.48, "#779bb2"); g.addColorStop(1, "#2f3e36");
+        g.addColorStop(0, "#9dbfd8"); g.addColorStop(0.46, "#6c93ad"); g.addColorStop(1, "#26332e");
       }
       ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
       faces.push(c);
@@ -5226,18 +5235,20 @@
       if (THREE.sRGBEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
       if (THREE.ACESFilmicToneMapping !== undefined) {
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.05;
+        renderer.toneMappingExposure = 1.16;
       }
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x050b13);
-      scene.fog = new THREE.FogExp2(0x0a1a26, 0.0048);
+      scene.background = new THREE.Color(0x060d16);
+      scene.fog = new THREE.FogExp2(0x0b1b28, 0.0052);
       const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 520);
-      const ambient = new THREE.AmbientLight(0x8ab4d8, 0.26);
-      const hemi = new THREE.HemisphereLight(0xc4ddf2, 0x2b352d, 0.62);
-      const sun = new THREE.DirectionalLight(0xffdfb2, 1.32);
-      sun.position.set(46, 66, 32);
+      // Cinematic three-point rig: warm low key sun, cool sky fill and a hard
+      // cyan rim from behind the map so hulls and treetops read in silhouette.
+      const ambient = new THREE.AmbientLight(0x86aad0, 0.24);
+      const hemi = new THREE.HemisphereLight(0xd2e8ff, 0x26332d, 0.56);
+      const sun = new THREE.DirectionalLight(0xffe0b6, 1.74);
+      sun.position.set(44, 62, 30);
       sun.castShadow = true;
       sun.shadow.mapSize.set(2048, 2048);
       sun.shadow.camera.left = -WORLD.shadowExtent;
@@ -5245,12 +5256,17 @@
       sun.shadow.camera.top = WORLD.shadowExtent;
       sun.shadow.camera.bottom = -WORLD.shadowExtent;
       sun.shadow.camera.near = 1;
-      sun.shadow.camera.far = 130;
+      sun.shadow.camera.far = 140;
       sun.shadow.bias = -0.0007;
       sun.shadow.normalBias = 0.02;
-      const fill = new THREE.DirectionalLight(0x6fa8cc, 0.32);
-      fill.position.set(-30, 20, -26);
-      scene.add(ambient, hemi, sun, fill);
+      const fill = new THREE.DirectionalLight(0x5fa8ff, 0.42);
+      fill.position.set(-30, 18, -22);
+      const rim = new THREE.DirectionalLight(0x5ce1ff, 0.62);
+      rim.position.set(-38, 30, -46);
+      // Storm lightning: stays dark until the rain situation fires a bolt.
+      const lightning = new THREE.DirectionalLight(0xd6ecff, 0);
+      lightning.position.set(18, 90, -26);
+      scene.add(ambient, hemi, sun, fill, rim, lightning);
       const tex = {
         ground: makeGroundDetailTexture(),
         groundNormal: makeGroundNormalTexture(),
@@ -5292,16 +5308,55 @@
       scene.add(sunSprite);
       const rain = makeRain();
       scene.add(rain.pts);
+      // Storm bolt: a zig-zag line high in the sky that redraws on every strike.
+      const boltLine = new THREE.Line(
+        new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(60), 3)),
+        new THREE.LineBasicMaterial({
+          color: 0xe6f5ff, transparent: true, opacity: 0, fog: false,
+          depthWrite: false, blending: THREE.AdditiveBlending
+        })
+      );
+      boltLine.visible = false;
+      boltLine.frustumCulled = false;
+      scene.add(boltLine);
       const env = new THREE.Group();
       scene.add(env);
-      const T = { ready: true, renderer, scene, camera, ambient, hemi, sun, fill, tex, envCube, sky, rain, skyTex, sunGlow, sunSprite, env };
+      const T = {
+        ready: true, renderer, scene, camera, ambient, hemi, sun, fill, rim, lightning,
+        bolt: -99, nextBolt: 0, flashColor: new THREE.Color(0x9fc4e4), boltLine,
+        tex, envCube, sky, rain, skyTex, sunGlow, sunSprite, env
+      };
       scene.userData.three = T;
       state.three = T;
       buildThreeMap(state.mapId);
+      loadDroneTemplate(T);
+      initHeroDrone();
       resizeThree();
     } catch (e) {
       state.three = { ready: false, mapId: "" };
     }
+  }
+
+  // A new jagged sky-to-ground path for each storm strike. Positions are
+  // regenerated in place so no geometry is allocated per flash.
+  function shapeLightningBolt(T) {
+    const line = T && T.boltLine;
+    if (!line) return;
+    const pos = line.geometry.attributes.position.array;
+    const segs = pos.length / 3 - 1;
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const baseX = side * (14 + Math.random() * 12);
+    const baseZ = -14 - Math.random() * 14;
+    const top = 62, bottom = 12;
+    for (let i = 0; i <= segs; i++) {
+      const k = i / segs;
+      const jitter = i === 0 || i === segs ? 0 : (Math.random() - 0.5) * 9 * (0.35 + k * 0.8);
+      pos[i * 3] = baseX + side * k * 5 + jitter;
+      pos[i * 3 + 1] = top - k * (top - bottom);
+      pos[i * 3 + 2] = baseZ + (Math.random() - 0.5) * 2;
+    }
+    line.geometry.attributes.position.needsUpdate = true;
+    line.geometry.computeBoundingSphere();
   }
 
   function resizeThree() {
@@ -5310,6 +5365,321 @@
     T.renderer.setSize(state.W, state.H, false);
     T.camera.aspect = state.W / state.H;
     T.camera.updateProjectionMatrix();
+  }
+
+  /* ---------------- realistic drone model (v6.24) ----------------
+     The fleet and the hero showcase both fly the same locally bundled,
+     CC BY 4.0 folding camera drone (assets/models/folding-camera-drone.glb).
+     MeshStandard materials are dressed for the scene: PBR hull with clearcoat-like
+     env reflections, emissive navigation lamps and AI status LEDs on the arms. */
+  const DRONE_MODEL_URL = "assets/models/folding-camera-drone.glb";
+  const DRONE_MODEL_SCALE = 2.85;
+  const DRONE_MODEL_CENTER_Y = 0.045;
+  const DRONE_ROTOR_SPECS = [
+    { name: "Rotor_FL", dir: 1 },
+    { name: "Rotor_FR", dir: -1 },
+    { name: "Rotor_RL", dir: -1 },
+    { name: "Rotor_RR", dir: 1 }
+  ];
+
+  function dressDroneMaterials(root, envMap) {
+    const cache = new Map();
+    const out = { hullMats: [], lampRed: [], lampGreen: [], lens: null };
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.receiveShadow = true;
+      const fix = (src) => {
+        if (!src) return src;
+        if (cache.has(src.uuid)) return cache.get(src.uuid);
+        const m = src.clone();
+        const n = (m.name || "").toLowerCase();
+        m.envMap = envMap || null;
+        m.envMapIntensity = 1.05;
+        if (n.includes("plastic_grey")) {
+          m.color.setHex(0xa9bcc8);
+          m.metalness = 0.62; m.roughness = 0.34;
+          m.emissive = new THREE.Color(0x0a3b4a); m.emissiveIntensity = 0.32;
+          out.hullMats.push(m);
+        } else if (n.includes("plastic_dark")) {
+          m.color.setHex(0x1a242d); m.metalness = 0.42; m.roughness = 0.48;
+        } else if (n.includes("prop")) {
+          m.color.setHex(0x222b33); m.metalness = 0.18; m.roughness = 0.42;
+        } else if (n.includes("motor")) {
+          m.color.setHex(0x141a20); m.metalness = 0.88; m.roughness = 0.26;
+        } else if (n.includes("lens_ring")) {
+          m.color.setHex(0x6b7d89); m.metalness = 0.92; m.roughness = 0.24;
+        } else if (n.includes("lens")) {
+          m.color.setHex(0x061720); m.metalness = 0.9; m.roughness = 0.05;
+          out.lens = m;
+        } else if (n.includes("rubber")) {
+          m.color.setHex(0x0b0e11); m.roughness = 0.92;
+        } else if (n.includes("lamp_red")) {
+          m.color.setHex(0xff334d);
+          m.emissive = new THREE.Color(0xff2740); m.emissiveIntensity = 2.6; m.toneMapped = false;
+          out.lampRed.push(m);
+        } else if (n.includes("lamp_green")) {
+          m.color.setHex(0x3dff8c);
+          m.emissive = new THREE.Color(0x2dff82); m.emissiveIntensity = 2.6; m.toneMapped = false;
+          out.lampGreen.push(m);
+        }
+        m.needsUpdate = true;
+        cache.set(src.uuid, m);
+        return m;
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material);
+    });
+    return out;
+  }
+
+  function buildDroneAsset(template, T, accent) {
+    const asset = new THREE.Group();
+    const model = template.clone(true);
+    model.position.y = -DRONE_MODEL_CENTER_Y;
+    asset.add(model);
+    const mats = dressDroneMaterials(model, T.envCube);
+    asset.scale.setScalar(DRONE_MODEL_SCALE);
+
+    // rotors stay separate nodes so they spin with thrust; soft blur discs fade in
+    const rotors = [], blurs = [];
+    const blurMat = new THREE.MeshBasicMaterial({
+      map: T.tex.rotor, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false
+    });
+    for (const spec of DRONE_ROTOR_SPECS) {
+      const node = model.getObjectByName(spec.name);
+      if (!node) continue;
+      rotors.push({ mesh: node, dir: spec.dir });
+      const blur = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.27), blurMat);
+      blur.rotation.x = -Math.PI / 2;
+      blur.position.set(node.position.x, node.position.y + 0.008, node.position.z);
+      asset.add(blur);
+      blurs.push({ mesh: blur, dir: spec.dir });
+    }
+
+    // AI status LEDs along the arms (cyan / amber / red with fleet state)
+    const statusMat = new THREE.MeshBasicMaterial({ color: accent || 0x22d3ee, toneMapped: false });
+    const ledGeo = new THREE.BoxGeometry(0.012, 0.009, 0.06);
+    for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const led = new THREE.Mesh(ledGeo, statusMat);
+      led.position.set(sx * 0.115, 0.04, sz * 0.055);
+      asset.add(led);
+    }
+
+    // navigational glow: red to port (+x), green to starboard (-x), white tail strobe
+    const navMat = (color) => new THREE.SpriteMaterial({
+      map: T.glowTex, color, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending
+    });
+    const navGlows = {};
+    const port = new THREE.Sprite(navMat(0xff3350));
+    port.position.set(0.172, 0.035, 0.03);
+    port.scale.set(0.09, 0.09, 1);
+    asset.add(port);
+    navGlows.port = port;
+    const star = new THREE.Sprite(navMat(0x39ff88));
+    star.position.set(-0.172, 0.035, 0.03);
+    star.scale.set(0.09, 0.09, 1);
+    asset.add(star);
+    navGlows.star = star;
+    const strobeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.009, 6, 5), strobeMat);
+    strobe.position.set(0, 0.052, -0.142);
+    asset.add(strobe);
+    const tail = new THREE.Sprite(navMat(0xffffff));
+    tail.position.set(0, 0.052, -0.148);
+    tail.scale.set(0.07, 0.07, 1);
+    asset.add(tail);
+    navGlows.tail = tail;
+
+    asset.userData.rotors = rotors;
+    asset.userData.blurs = blurs;
+    asset.userData.hullMat = mats.hullMats[0] || null;
+    asset.userData.statusMat = statusMat;
+    asset.userData.strobeMat = strobeMat;
+    asset.userData.navGlows = navGlows;
+    return asset;
+  }
+
+  function attachDroneModel(view, template, T) {
+    if (!view || !template || view.model) return;
+    const asset = buildDroneAsset(template, T, 0x22d3ee);
+    view.grp.add(asset);
+    view.model = asset;
+    view.rotors = asset.userData.rotors || [];
+    view.blurs = asset.userData.blurs || [];
+    view.navGlows = asset.userData.navGlows || null;
+    if (asset.userData.hullMat) view.bodyMat = asset.userData.hullMat;
+    if (asset.userData.statusMat) view.statusMat = asset.userData.statusMat;
+    if (asset.userData.strobeMat) view.strobeMat = asset.userData.strobeMat;
+    view.accent = 0x22d3ee;
+  }
+
+  function loadDroneTemplate(T) {
+    if (!T || T.droneLoading || T.droneTemplate) return;
+    if (typeof THREE === "undefined" || !THREE.GLTFLoader) {
+      if (T.attachFallback) T.attachFallback();
+      return;
+    }
+    T.droneLoading = true;
+    const loader = new THREE.GLTFLoader();
+    loader.load(DRONE_MODEL_URL, (gltf) => {
+      T.droneLoading = false;
+      T.droneTemplate = gltf.scene;
+      T.droneModelReady = true;
+      for (const view of (T.droneViews || [])) attachDroneModel(view, T.droneTemplate, T);
+    }, undefined, () => {
+      T.droneLoading = false;
+      if (T.attachFallback) T.attachFallback();
+    });
+  }
+
+  /* ---------------- hero showcase: live 3D drone ---------------- */
+  function initHeroDrone() {
+    const canvas = document.getElementById("hero-drone-canvas");
+    const host = document.getElementById("hero-visual");
+    if (!canvas || !host || typeof THREE === "undefined") return;
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+    } catch (e) { return; }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    if (THREE.sRGBEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
+    if (THREE.ACESFilmicToneMapping !== undefined) {
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.24;
+    }
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(33, 1, 0.1, 30);
+    camera.position.set(0, 0.28, 4.9);
+    camera.lookAt(0, -0.06, 0);
+    const key = new THREE.DirectionalLight(0xffe2bd, 2.35);
+    key.position.set(3.2, 4.2, 3.4);
+    const rim = new THREE.DirectionalLight(0x4fe3ff, 2.5);
+    rim.position.set(-4, 2.4, -3.2);
+    const low = new THREE.DirectionalLight(0x3b7bff, 1.15);
+    low.position.set(0.5, -3.2, 2.2);
+    const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x0a1a22, 0.55);
+    const glowLight = new THREE.PointLight(0x22d3ee, 0.9, 6);
+    glowLight.position.set(0, -0.5, 0.6);
+    scene.add(key, rim, low, hemi, glowLight);
+
+    // holographic range rings under the craft
+    const ringGroup = new THREE.Group();
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x67e8f9, transparent: true, opacity: 0.34, side: THREE.DoubleSide,
+      depthWrite: false, blending: THREE.AdditiveBlending
+    });
+    for (const [r0, r1] of [[0.94, 0.954], [1.18, 1.192]]) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 96), ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = -0.62;
+      ringGroup.add(ring);
+    }
+    const tickPts = [];
+    for (let i = 0; i < 48; i++) {
+      const a = (i / 48) * TAU;
+      const r0 = i % 4 === 0 ? 1.0 : 1.05, r1 = 1.13;
+      tickPts.push(Math.cos(a) * r0, 0, Math.sin(a) * r0, Math.cos(a) * r1, 0, Math.sin(a) * r1);
+    }
+    const tickGeo = new THREE.BufferGeometry();
+    tickGeo.setAttribute("position", new THREE.Float32BufferAttribute(tickPts, 3));
+    const ticks = new THREE.LineSegments(tickGeo, new THREE.LineBasicMaterial({
+      color: 0x67e8f9, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending
+    }));
+    ticks.position.y = -0.62;
+    ringGroup.add(ticks);
+    scene.add(ringGroup);
+
+    const floorGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: makeGlowTexture(), color: 0x22d3ee, transparent: true, opacity: 0.32,
+      depthWrite: false, blending: THREE.AdditiveBlending
+    }));
+    floorGlow.position.set(0, -0.62, 0);
+    floorGlow.scale.set(2.8, 2.8, 1);
+    scene.add(floorGlow);
+
+    const drone = new THREE.Group();
+    drone.rotation.order = "YXZ";
+    scene.add(drone);
+
+    const H = {
+      ready: false, renderer, scene, camera, drone, ringGroup, ringMat, ticks, glowLight,
+      rotors: [], yaw: -0.55, pointer: { x: 0, y: 0 }, visible: true, canvas, host, w: 0, h: 0, dpr: 0
+    };
+    state.heroDrone = H;
+    resizeHeroDrone();
+    window.addEventListener("resize", resizeHeroDrone, { passive: true });
+
+    const attach = (template) => {
+      if (state.heroDrone !== H) return;
+      const envCube = makeEnvCube();
+      const asset = buildDroneAsset(template, {
+        envCube,
+        tex: { rotor: makeRotorTexture() },
+        glowTex: makeGlowTexture()
+      }, 0x22d3ee);
+      asset.scale.setScalar(3.7);
+      asset.position.y = -0.02;
+      drone.add(asset);
+      H.rotors = asset.userData.rotors || [];
+      H.ready = true;
+      host.classList.add("has-live-drone");
+      renderHeroDrone(0.016, 0, true);
+    };
+    if (typeof THREE.GLTFLoader !== "undefined") {
+      new THREE.GLTFLoader().load(DRONE_MODEL_URL, (gltf) => attach(gltf.scene), undefined, () => {});
+    }
+    if (!reducedMotion) {
+      host.addEventListener("pointermove", (e) => {
+        const r = host.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        H.pointer.x = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1);
+        H.pointer.y = clamp(((e.clientY - r.top) / r.height) * 2 - 1, -1, 1);
+      }, { passive: true });
+      host.addEventListener("pointerleave", () => { H.pointer.x = 0; H.pointer.y = 0; }, { passive: true });
+    }
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((entries) => {
+        for (const entry of entries) H.visible = entry.isIntersecting;
+      }, { rootMargin: "80px 0px" });
+      io.observe(host);
+    }
+  }
+
+  function resizeHeroDrone() {
+    const H = state.heroDrone;
+    if (!H) return;
+    const rect = H.host.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    const w = Math.round(rect.width), h = Math.round(rect.height);
+    const dpr = Math.min(window.devicePixelRatio || 1, state.lowPower ? 1 : 1.75);
+    if (H.w === w && H.h === h && H.dpr === dpr) return;
+    H.w = w; H.h = h; H.dpr = dpr;
+    H.renderer.setPixelRatio(dpr);
+    H.renderer.setSize(w, h, false);
+    H.camera.aspect = w / h;
+    H.camera.position.z = 4.9 + Math.max(0, 1 - w / h) * 1.9;
+    H.camera.updateProjectionMatrix();
+    if (H.ready && (reducedMotion || state.lowPower)) renderHeroDrone(0.016, 0, true);
+  }
+
+  function renderHeroDrone(dt, t, force) {
+    const H = state.heroDrone;
+    if (!H || !H.ready || (!H.visible && !force)) return;
+    const time = t || 0;
+    const targetYaw = reducedMotion ? -0.5 : H.pointer.x * 0.55 + Math.sin(time * 0.22) * 0.32;
+    H.yaw = lerp(H.yaw, targetYaw, reducedMotion ? 1 : 0.06);
+    H.drone.rotation.y = H.yaw;
+    H.drone.rotation.x = reducedMotion ? 0.07 : 0.05 - H.pointer.y * 0.2;
+    H.drone.rotation.z = reducedMotion ? 0 : Math.sin(time * 0.6) * 0.035;
+    H.drone.position.y = reducedMotion ? 0 : Math.sin(time * 1.1) * 0.055;
+    if (!reducedMotion) {
+      for (const r of H.rotors) r.mesh.rotation.y += 0.95 * dt * 60 * r.dir;
+    }
+    H.ringGroup.rotation.y = reducedMotion ? 0.4 : time * 0.35;
+    H.ticks.rotation.y = reducedMotion ? 0 : -time * 0.18;
+    H.ringMat.opacity = 0.26 + 0.1 * Math.sin(time * 1.6);
+    H.glowLight.intensity = 0.75 + 0.25 * Math.sin(time * 1.3);
+    H.renderer.render(H.scene, H.camera);
   }
 
   /* ---------------- swept coverage ----------------
@@ -5507,11 +5877,12 @@
     tGeo.setAttribute("color", new THREE.BufferAttribute(tCol, 3));
     tGeo.computeVertexNormals();
     const terrainMesh = new THREE.Mesh(tGeo, new THREE.MeshStandardMaterial({
+      color: 0xb7c4ca,
       vertexColors: true,
       map: T.tex.ground,
       normalMap: T.tex.groundTerrainNormal,
-      normalScale: new THREE.Vector2(0.7, 0.7),
-      roughness: 0.96,
+      normalScale: new THREE.Vector2(0.8, 0.8),
+      roughness: 0.93,
       metalness: 0
     }));
     terrainMesh.receiveShadow = true;
@@ -5570,7 +5941,7 @@
           sv.set(s, s * (0.92 + r * 0.24), s);
           m4.compose(pv, q, sv);
           mesh.setMatrixAt(k, m4);
-          cc.setHSL(tree.hue, 0.18 + tree.sat * 0.16, 0.46 + r * 0.16);
+          cc.setHSL(tree.hue, 0.16 + tree.sat * 0.14, 0.32 + r * 0.14);
           mesh.setColorAt(k, cc);
         });
         mesh.instanceMatrix.needsUpdate = true;
@@ -5619,7 +5990,7 @@
           sv.set(s, s * (0.8 + rngBush() * 0.45), s);
           m4.compose(pv, q, sv);
           bushes.setMatrixAt(i, m4);
-          cc.setHSL(0.24 + rngBush() * 0.06, 0.24, 0.42 + rngBush() * 0.18);
+          cc.setHSL(0.24 + rngBush() * 0.06, 0.2, 0.3 + rngBush() * 0.12);
           bushes.setColorAt(i, cc);
         }
         bushes.instanceMatrix.needsUpdate = true;
@@ -6518,7 +6889,15 @@
       label.sprite.position.y = 5.9;
       marker.add(label.sprite);
       featureGroup.add(marker);
-      featureViews.push({ f, truth, marker, ringMat, ring, beamMat, diaMat, dia, label, hex, type });
+      // Fire features cast a warm flickering point light onto the ground and
+      // nearby hulls, so live fires glow against the dusk palette.
+      let fireLight = null;
+      if (f.type === "fire" || f.type === "hotspot") {
+        fireLight = new THREE.PointLight(0xff7a33, 0, 24, 2);
+        fireLight.position.set(f.x, gh0 + 1.7, f.z);
+        env.add(fireLight);
+      }
+      featureViews.push({ f, truth, marker, ringMat, ring, beamMat, diaMat, dia, label, hex, type, light: fireLight });
     }
     // --- aircraft: the sensor fleet (commanders are ground outposts now) ---
     const droneViews = [];
@@ -6542,7 +6921,39 @@
     });
     const skidMat = std({ map: T.tex.metal, color: 0x556670, roughness: 0.6, metalness: 0.5 });
 
+    // v6.24: the visible airframe is the bundled GLB model (attachDroneModel).
+    // makeAirframe only builds the shared rig (selection ring, accent halo,
+    // pick sphere) and keeps a procedural fallback for browsers where the
+    // loader or WebGL model fetch is unavailable.
     function makeAirframe(scale, armCount, accent, heavy) {
+      const grp = new THREE.Group();
+      const bodyMat = std({
+        color: 0xa9bcc8, roughness: 0.36, metalness: 0.55,
+        emissive: 0x0a3b4a, emissiveIntensity: 0.32
+      });
+      const statusMat = new THREE.MeshBasicMaterial({ color: accent, toneMapped: false });
+      const strobeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: T.glowTex, color: accent, transparent: true, opacity: 0.45, depthWrite: false,
+        blending: THREE.AdditiveBlending
+      }));
+      glow.scale.set(heavy ? 1.4 : 1.2, heavy ? 1.4 : 1.2, 1);
+      grp.add(glow);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(heavy ? 0.86 : 0.8, heavy ? 0.97 : 0.92, 48),
+        new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = -0.3;
+      grp.add(ring);
+      const hit = new THREE.Mesh(new THREE.SphereGeometry(heavy ? 1.45 : 1.2, 8, 6),
+        new THREE.MeshBasicMaterial({ visible: false }));
+      hit.userData.pickable = true;
+      grp.add(hit);
+      grp.scale.setScalar(scale);
+      grp.rotation.order = "YXZ";
+      return { grp, bodyMat, statusMat, glow, ring, hit, rotors: [], blurs: [], strobeMat, model: null, navGlows: null };
+    }
+
+    function makeFallbackAirframe(scale, armCount, accent, heavy) {
       const grp = new THREE.Group();
       const bodyMat = std({
         color: heavy ? 0x9aabb5 : 0xb8c9d2, roughness: 0.42, metalness: 0.35,
@@ -6758,9 +7169,27 @@
       droneViews.push({
         d, grp: air.grp, bodyMat: air.bodyMat, statusMat: air.statusMat, glow: air.glow,
         ring: air.ring, hit: air.hit, rotors: air.rotors, blurs: air.blurs, strobeMat: air.strobeMat,
+        model: null, navGlows: null,
         cone, foot, sweep, dust, spin: 1, scanPhase: d.idx * 1.3
       });
     }
+    // Used only when the GLB cannot load: borrow the old procedural airframe visuals.
+    T.attachFallback = () => {
+      for (const view of droneViews) {
+        if (view.model || view.fallbackOn) continue;
+        view.fallbackOn = true;
+        const fb = makeFallbackAirframe(1, 4, 0x22d3ee, false);
+        for (const child of fb.grp.children.slice()) {
+          if (child === fb.hit || child === fb.ring || child === fb.glow) continue;
+          view.grp.add(child);
+        }
+        view.bodyMat = fb.bodyMat;
+        view.statusMat = fb.statusMat;
+        view.rotors = fb.rotors;
+        view.blurs = fb.blurs;
+        view.strobeMat = fb.strobeMat;
+      }
+    };
 
     // --- coordinator outposts: fixed operator stations at opposite map ends ---
     for (const spec of [
@@ -6931,6 +7360,9 @@
     })();
     T.featureViews = featureViews;
     T.droneViews = droneViews;
+    // If the GLB template is already cached, dress the new fleet immediately;
+    // otherwise loadDroneTemplate() will do it when the fetch resolves.
+    if (T.droneTemplate) for (const view of droneViews) attachDroneModel(view, T.droneTemplate, T);
     T.coordViews = coordViews;
     T.hitList = hitList;
     T.linkLines = linkLines; T.linkPos = linkPos; T.linkCol = linkCol;
@@ -6959,39 +7391,56 @@
     // ambience by situation — exponential haze, light temperature and sky tint
     const sit = currentSituation();
     const fog = T.scene.fog;
+    // Light rig per situation: exposure, sun / sky / fill / rim balance and fog.
+    let exp = 1.14, bgHex = 0x07101a, fogHex = 0x0d2130, fogDen = 0.0052;
+    let ambI = 0.24, sunI = 1.74, hemiI = 0.56, fillI = 0.42, rimI = 0.62, skyHex = 0xffffff, sunVis = true;
     if (sit.id === "rain") {
-      T.scene.background.setHex(0x101d24);
-      fog.color.setHex(0x122028); fog.density = 0.028;
-      T.ambient.intensity = 0.42; T.sun.intensity = 0.5;
-      if (T.hemi) T.hemi.intensity = 0.72;
-      if (T.fill) T.fill.intensity = 0.22;
-      if (T.sky) T.sky.material.color.setHex(0x8aa6b8);
-      if (T.sunSprite) { T.sunSprite.visible = false; }
+      bgHex = 0x0d1a22; fogHex = 0x101f28; fogDen = 0.0125;
+      ambI = 0.36; sunI = 0.42; hemiI = 0.66; fillI = 0.3; rimI = 0.5; skyHex = 0x8aa6b8; sunVis = false; exp = 1.2;
     } else if (sit.night) {
-      T.scene.background.setHex(0x03060f);
-      fog.color.setHex(0x07101c); fog.density = 0.013;
-      T.ambient.intensity = 0.2; T.sun.intensity = 0.36;
-      if (T.hemi) T.hemi.intensity = 0.3;
-      if (T.fill) T.fill.intensity = 0.3;
-      if (T.sky) T.sky.material.color.setHex(0x6a62a8);
-      if (T.sunSprite) T.sunSprite.visible = false;
+      bgHex = 0x03060f; fogHex = 0x060f1a; fogDen = 0.009;
+      ambI = 0.17; sunI = 0.3; hemiI = 0.28; fillI = 0.32; rimI = 0.55; skyHex = 0x6a62a8; sunVis = false; exp = 1.3;
     } else if (sit.id === "blackout") {
-      T.scene.background.setHex(0x09051c);
-      fog.color.setHex(0x0d0a20); fog.density = 0.015;
-      T.ambient.intensity = 0.3; T.sun.intensity = 0.5;
-      if (T.hemi) T.hemi.intensity = 0.38;
-      if (T.fill) T.fill.intensity = 0.24;
-      if (T.sky) T.sky.material.color.setHex(0x8b7ad0);
-      if (T.sunSprite) T.sunSprite.visible = false;
-    } else {
-      T.scene.background.setHex(0x07101a);
-      fog.color.setHex(0x122635); fog.density = sit.wind ? 0.009 : 0.0075;
-      T.ambient.intensity = 0.26; T.sun.intensity = 1.32;
-      if (T.hemi) T.hemi.intensity = 0.62;
-      if (T.fill) T.fill.intensity = 0.32;
-      if (T.sky) T.sky.material.color.setHex(0xffffff);
-      if (T.sunSprite) { T.sunSprite.visible = true; T.sunSprite.material.opacity = 0.72; }
+      bgHex = 0x07041a; fogHex = 0x0b081d; fogDen = 0.011;
+      ambI = 0.26; sunI = 0.42; hemiI = 0.34; fillI = 0.26; rimI = 0.52; skyHex = 0x8b7ad0; sunVis = false; exp = 1.26;
+    } else if (sit.wind) {
+      bgHex = 0x061019; fogHex = 0x0f2230; fogDen = 0.0085;
     }
+    // Storm lightning: a double-flicker bolt briefly electrifies the sky.
+    let flash = 0;
+    if (sit.id === "rain" && !reducedMotion && !state.lowPower) {
+      if (!T.nextBolt || t > T.nextBolt) {
+        T.bolt = t;
+        T.nextBolt = t + 2.4 + Math.random() * 4.8;
+        shapeLightningBolt(T);
+      }
+      const db = t - (T.bolt || -99);
+      if (db >= 0 && db < 0.62) {
+        const env = Math.pow(1 - db / 0.62, 2);
+        const strobe = Math.sin(db * 52) > -0.1 ? 1 : 0.16;
+        flash = env * strobe;
+      }
+    }
+    T.scene.background.setHex(bgHex);
+    fog.color.setHex(fogHex);
+    if (flash > 0.01) {
+      T.scene.background.lerp(T.flashColor, Math.min(0.6, flash));
+      fog.color.lerp(T.flashColor, Math.min(0.4, flash));
+    }
+    if (T.boltLine) {
+      T.boltLine.visible = flash > 0.02;
+      if (T.boltLine.visible) T.boltLine.material.opacity = Math.min(1, flash * 1.1);
+    }
+    fog.density = fogDen;
+    T.ambient.intensity = ambI + flash * 0.55;
+    T.sun.intensity = sunI;
+    if (T.hemi) T.hemi.intensity = hemiI + flash * 1.3;
+    if (T.fill) T.fill.intensity = fillI;
+    if (T.rim) T.rim.intensity = rimI + flash * 0.4;
+    if (T.lightning) T.lightning.intensity = flash * 3.2;
+    if (T.renderer) T.renderer.toneMappingExposure = exp;
+    if (T.sky) T.sky.material.color.setHex(skyHex);
+    if (T.sunSprite) { T.sunSprite.visible = sunVis; T.sunSprite.material.opacity = 0.72; }
     // rain: falling streaks that follow the wind scenario
     if (T.rain) {
       const rainOn = !!sit.rain;
@@ -7068,6 +7517,12 @@
       view.dia.scale.setScalar(1 + (live ? pulse * 0.15 : 0));
       if (!live) view.diaMat.opacity = 0.5; else view.diaMat.opacity = 0.95;
       view.marker.visible = state.layers.features;
+      if (view.light) {
+        const flicker = 0.8 + 0.2 * Math.sin(t * 11 + f.phase * 3) * Math.sin(t * 4.3 + f.phase);
+        const dark = sit.night || sit.id === "rain" || sit.id === "blackout";
+        view.light.intensity = live ? (dark ? 2.8 : 1.7) * flicker : 0;
+        view.light.position.set(f.x, gh + 1.6 + 0.15 * Math.sin(t * 6 + f.phase), f.z);
+      }
       // label
       const stateLabel = live ? "LIVE" : stale ? "STALE" : "LOST";
       const labelText = f.label.toUpperCase() + " · " + stateLabel + " · " + f.confidence + "%";
@@ -7121,6 +7576,12 @@
       if (view.strobeMat) {
         const strobe = d.failed ? 0.12 : (Math.sin(t * 5.4 + d.idx * 1.7) > 0.55 ? 1 : 0.16);
         view.strobeMat.color.setRGB(strobe, strobe, strobe);
+        if (view.navGlows && view.navGlows.tail) view.navGlows.tail.material.opacity = 0.25 + strobe * 0.75;
+      }
+      if (view.navGlows) {
+        const navLevel = d.failed ? 0.2 : 0.7 + 0.3 * Math.sin(t * 3 + d.idx);
+        if (view.navGlows.port) view.navGlows.port.material.opacity = navLevel;
+        if (view.navGlows.star) view.navGlows.star.material.opacity = navLevel;
       }
       // the sensor cone stays vertical while the airframe banks
       const apexY = d.pos.y - 0.28;
@@ -9571,6 +10032,8 @@
     if (renderer && renderer.setPixelRatio) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, state.lowPower ? 1 : 2));
     }
+    // The hero showcase drops to 1x and renders a single static frame in low power.
+    resizeHeroDrone();
     toast(
       state.lowPower ? "Low-power mode — fewer effects, lower resolution." : "Full detail restored.",
       ""
@@ -10200,6 +10663,7 @@
     // The speed preset buys more simulated seconds per real second, not bigger
     // integration steps: droneSystem.advance() accumulates and runs whole steps.
     if (!state.paused) droneSystem.advance(dt, state.speed, updateSim, state);
+    if (state.heroDrone && state.heroDrone.ready && !reducedMotion && !state.lowPower) renderHeroDrone(dt, now / 1000);
     if (state.stageOnScreen) {
       updateCamera(dt);
       render(now / 1000);

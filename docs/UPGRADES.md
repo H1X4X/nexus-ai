@@ -1,8 +1,53 @@
 # NEXUS AI upgrade notes
 
-This document records the v2 upgrade applied to the original single-page prototype, the v3 3D-map visual overhaul, the v4 distributed-architecture upgrade, the v5 physical-world/mission-AI upgrade, the v6 reusable drone-system extraction, the v6.1 performance/accessibility pass, the v6.2 scene-realism pass, the v6.3 street-and-block pass, the v6.19 AI-assistant pass, the v6.20 conversational-assistant pass, the v6.21 interface pass, the v6.21.1 dossier release, the v6.22 full-screen simulator and the v6.23 visual/motion polish. The app remains dependency-free at runtime: plain JavaScript, local fonts and a locally vendored Three.js r128.
+This document records the v2 upgrade applied to the original single-page prototype, the v3 3D-map visual overhaul, the v4 distributed-architecture upgrade, the v5 physical-world/mission-AI upgrade, the v6 reusable drone-system extraction, the v6.1 performance/accessibility pass, the v6.2 scene-realism pass, the v6.3 street-and-block pass, the v6.19 AI-assistant pass, the v6.20 conversational-assistant pass, the v6.21 interface pass, the v6.21.1 dossier release, the v6.22 full-screen simulator, the v6.23 visual/motion polish and the v6.24 mission-dossier redesign with live 3D drones. The app remains dependency-free at runtime: plain JavaScript, local fonts, a locally vendored Three.js r128 + GLTFLoader and one bundled CC BY 4.0 drone model.
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
+
+## v6.24.0 — mission-dossier redesign, live 3D drone and storm lighting
+
+A visual overhaul of the whole site rather than a palette swap. Simulation
+logic, the drone-system API and the public run links are unchanged.
+
+- **Floating glass capsule header** — the nav sits in a rounded frosted capsule
+  that tightens its border on scroll, with the progress line tucked under it,
+  pill nav links and a pill mobile menu.
+- **Blueprint atmosphere and ghost numerals** — a fixed grid, corner aurora and
+  vignette sit behind alternating diagonal-hatched section bands. Each section
+  head carries an oversized outlined numeral that follows the CSS counter and
+  inherits the section accent.
+- **Bento cards and accent channels** — every section gets its own accent
+  colour consumed by icons, eyebrows, hover glows and card top-rules. Process
+  steps become a 3 + 3 + wide-strip bento, applications a 6-column bento, and
+  storage, security, supervision, roadmap and prototype panels get glass
+  surfaces, consistent radii and depth shadows.
+- **Cinematic hero** — a horizon line with perspective floor grid, two timed
+  lightning bolts and a live 3D drone stage with scan line, orbit rings and
+  HUD callouts. The animated SVG mesh remains as a backdrop and no-WebGL
+  fallback.
+- **Realistic 3D drone model** — the procedural quadcopter is replaced by the
+  locally bundled "Folding Camera Drone" GLB (CC BY 4.0, see
+  `THIRD_PARTY_NOTICES.md`). One cached template is cloned for the hero and all
+  simulator maps; the runtime dresses the PBR hull, adds emissive lamps,
+  spinning rotor blur discs, status LEDs, red/green/white navigation lights and
+  a blinking tail strobe, and preserves the procedural airframe as a fallback.
+  The loader is the locally vendored Three.js r128 `GLTFLoader`.
+- **Relighting and storm lightning** — deeper dusk sky gradient and environment
+  cube, refogged scene, warm key + cool fill + cyan rim lights, an orange
+  flicker point light on fire/hotspot features, per-situation exposure/background
+  balance, and double-flicker lightning in rain situations: a jagged sky bolt
+  redraws on every strike while the directional light, hemisphere light, fog
+  and sky flash together. Hero bolts flash on a slow cadence. Reduced-motion
+  and low-power modes suppress the storm flashes.
+- **Full-screen simulator clean-up** — global scrollbars become thin rounded
+  translucent pills; in full screen the side columns and stage hide their native
+  scrollbars entirely, fade the lower edge as a scroll cue and reserve bottom
+  padding so the last panel stays readable; the window-filling fallback hides
+  the floating site header so it cannot cover the ops bar. The simulator shell
+  gets a framed glass border and canvas vignette.
+- **Motion and power** — all new animation respects `prefers-reduced-motion`
+  and low-power mode (the hero drops to a static 1x frame and hides scan/bolt
+  decoration); tests cover the new hooks, assets and attribution.
 
 ## v6.23.0 – visual polish and smoother motion
 

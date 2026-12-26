@@ -33,6 +33,9 @@ test("required files exist", () => {
     "assets/drone-system.js",
     "assets/styles.css",
     "assets/vendor/three.min.js",
+    "assets/vendor/GLTFLoader.js",
+    "assets/models/folding-camera-drone.glb",
+    "THIRD_PARTY_NOTICES.md",
     "assets/fonts/fonts.css",
     "scripts/serve.mjs",
     ".github/workflows/ci.yml"
@@ -204,6 +207,46 @@ test("v6.23 map labels and smooth-motion polish are wired", () => {
   assert.match(js, /\.map-art \.packet/);
   assert.ok(css.includes(".map-art .packet { display: none; }"), "reduced motion should hide map packet markers");
   assert.equal(/html\.js-anim \.reveal\s*\{[^}]*will-change/s.test(css), false, "reveal blocks must not keep permanent will-change");
+});
+
+test("v6.24 redesign, live 3D drone and storm lighting are wired", () => {
+  for (const id of ["hero-visual", "hero-drone-canvas", "ops-canvas-3d"]) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  assert.ok(html.includes('src="assets/vendor/GLTFLoader.js"'), "index.html does not load the local GLTFLoader");
+  assert.ok(html.indexOf("assets/vendor/GLTFLoader.js") < html.indexOf("assets/app.js"), "GLTFLoader must load before app.js");
+  assert.ok(html.includes("hero-bolt"), "missing hero lightning bolts");
+  assert.ok(html.includes("hero-horizon"), "missing hero horizon");
+  assert.ok(html.includes("v6.24.0"), "version strings were not bumped to v6.24.0");
+  for (const token of [
+    "DRONE_MODEL_URL", "assets/models/folding-camera-drone.glb", "loadDroneTemplate",
+    "buildDroneAsset", "dressDroneMaterials", "attachDroneModel", "initHeroDrone",
+    "renderHeroDrone", "droneTemplate", "nextBolt", "attachFallback",
+    "shapeLightningBolt", "boltLine"
+  ]) {
+    assert.ok(js.includes(token), `app.js missing v6.24 token ${token}`);
+  }
+  assert.ok(js.includes("T.droneTemplate") && js.includes("sharedGeo"), "map rebuild must not dispose template geometries");
+  for (const token of [
+    ".hero-drone-canvas", ".hero-horizon", ".hero-bolt", ".hero-callout",
+    ".section-head::before", "counter(sec, decimal-leading-zero)",
+    "scrollbar-width: none", "body.sim-fullscreen #ops .ops-left", ".ops-shell",
+    "body.sim-fullscreen .site-header", "prefers-reduced-motion"
+  ]) {
+    assert.ok(css.includes(token), `styles.css missing v6.24 token ${token}`);
+  }
+  const notices = read("THIRD_PARTY_NOTICES.md");
+  for (const phrase of ["GLTFLoader", "Folding Camera Drone", "CC BY 4.0"]) {
+    assert.ok(notices.includes(phrase), `THIRD_PARTY_NOTICES.md missing: ${phrase}`);
+  }
+  const upgrades = read("docs/UPGRADES.md");
+  for (const phrase of ["v6.24.0", "Folding Camera Drone", "storm lightning"]) {
+    assert.ok(upgrades.includes(phrase), `UPGRADES.md missing: ${phrase}`);
+  }
+  assert.ok(ci.includes("assets/vendor/GLTFLoader.js"), "CI required-file list missing GLTFLoader");
+  assert.ok(ci.includes("assets/models/folding-camera-drone.glb"), "CI required-file list missing drone model");
+  assert.match(readme, /folding-camera-drone\.glb/);
+  assert.match(readme, /v6\.24|Live 3D drone|Mission-dossier redesign/);
 });
 
 test("v4 distributed architecture hooks are present", () => {
