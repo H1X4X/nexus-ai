@@ -1,8 +1,22 @@
 # NEXUS AI upgrade notes
 
-This document records the v2 upgrade applied to the original single-page prototype, the v3 3D-map visual overhaul, the v4 distributed-architecture upgrade, the v5 physical-world/mission-AI upgrade, the v6 reusable drone-system extraction, the v6.1 performance/accessibility pass, the v6.2 scene-realism pass, the v6.3 street-and-block pass, the v6.19 AI-assistant pass, the v6.20 conversational-assistant pass, the v6.21 interface pass, the v6.21.1 dossier release, the v6.22 full-screen simulator, the v6.23 visual/motion polish and the v6.24 mission-dossier redesign with live 3D drones. The app remains dependency-free at runtime: plain JavaScript, local fonts, a locally vendored Three.js r128 + GLTFLoader and one bundled CC BY 4.0 drone model.
+This document records the v2 upgrade applied to the original single-page prototype, the v3 3D-map visual overhaul, the v4 distributed-architecture upgrade, the v5 physical-world/mission-AI upgrade, the v6 reusable drone-system extraction, the v6.1 performance/accessibility pass, the v6.2 scene-realism pass, the v6.3 street-and-block pass, the v6.19 AI-assistant pass, the v6.20 conversational-assistant pass, the v6.21 interface pass, the v6.21.1 dossier release, the v6.22 full-screen simulator, the v6.23 visual/motion polish, the v6.24 mission-dossier redesign with live 3D drones and the v6.24.1 header capsule fit. The app remains dependency-free at runtime: plain JavaScript, local fonts, a locally vendored Three.js r128 + GLTFLoader and one bundled CC BY 4.0 drone model.
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
+
+## v6.24.1 — header capsule fit
+
+A small layout fix for the floating header on narrower desktops. No simulation
+or content changed.
+
+- **No more overflow** — the nav capsule could spill past its rounded edge
+  between roughly 900–1440 px, pushing the **Launch simulator** button outside
+  the capsule; it is now measured to fit at every width from 390 px to 1440 px.
+- **Tighter desktop spacing** — the gap and nav padding shrink slightly, and
+  the version pill is hidden below 1366 px so the full nav + CTA still fit.
+- **Intermediate widths** — below 1200 px the brand tagline is hidden, and
+  below 1060 px the links collapse into the existing menu button (instead of
+  waiting until 900 px) so the capsule never clips or overflows.
 
 ## v6.24.0 — mission-dossier redesign, live 3D drone and storm lighting
 

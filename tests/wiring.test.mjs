@@ -217,7 +217,8 @@ test("v6.24 redesign, live 3D drone and storm lighting are wired", () => {
   assert.ok(html.indexOf("assets/vendor/GLTFLoader.js") < html.indexOf("assets/app.js"), "GLTFLoader must load before app.js");
   assert.ok(html.includes("hero-bolt"), "missing hero lightning bolts");
   assert.ok(html.includes("hero-horizon"), "missing hero horizon");
-  assert.ok(html.includes("v6.24.0"), "version strings were not bumped to v6.24.0");
+  assert.ok(html.includes("v6.24.1"), "version strings were not bumped to v6.24.1");
+  assert.equal(/v6\.24\.0/.test(html), false, "stale v6.24.0 version string left in index.html");
   for (const token of [
     "DRONE_MODEL_URL", "assets/models/folding-camera-drone.glb", "loadDroneTemplate",
     "buildDroneAsset", "dressDroneMaterials", "attachDroneModel", "initHeroDrone",
@@ -247,6 +248,16 @@ test("v6.24 redesign, live 3D drone and storm lighting are wired", () => {
   assert.ok(ci.includes("assets/models/folding-camera-drone.glb"), "CI required-file list missing drone model");
   assert.match(readme, /folding-camera-drone\.glb/);
   assert.match(readme, /v6\.24|Live 3D drone|Mission-dossier redesign/);
+});
+
+test("v6.24.1 header capsule fits every viewport", () => {
+  assert.match(css, /@media \(max-width: 1366px\)\s*\{\s*\.version-pill \{ display: none; \}/);
+  assert.match(css, /@media \(max-width: 1200px\)\s*\{\s*\.site-header \.header-inner \{ gap: 12px; \}/);
+  assert.match(css, /@media \(max-width: 1060px\)\s*\{\s*\.primary-nav \{ display: none; \}/);
+  assert.match(css, /\.site-header \.header-inner \{[^}]*gap: 16px;/);
+  const upgrades = read("docs/UPGRADES.md");
+  assert.ok(upgrades.includes("v6.24.1"), "UPGRADES.md missing v6.24.1 entry");
+  assert.ok(read("package.json").includes('"version": "6.24.1"'), "package.json version not bumped");
 });
 
 test("v4 distributed architecture hooks are present", () => {
