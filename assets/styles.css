@@ -3849,8 +3849,9 @@ body::after {
   width: min(1300px, 100%);
   height: 64px;
   margin-inline: auto;
-  gap: 16px;
-  padding: 0 10px 0 14px;
+  gap: 12px;
+  /* Generous inline padding so the CTA always clears the rounded capsule end. */
+  padding: 0 18px 0 14px;
   border: 1px solid rgba(120, 200, 230, 0.16);
   border-radius: 999px;
   background: linear-gradient(180deg, rgba(8, 20, 34, 0.78), rgba(4, 12, 22, 0.72));
@@ -3894,7 +3895,7 @@ body::after {
   background: rgba(4, 12, 22, 0.45);
 }
 .primary-nav a {
-  padding: 7px 12px;
+  padding: 7px 10px;
   border-radius: 999px;
   font-size: 0.8rem;
 }
@@ -3906,7 +3907,10 @@ body::after {
   box-shadow: 0 0 14px rgba(34, 211, 238, 0.8);
 }
 
+/* The version lives in the footer; keeping it out of the header guarantees the
+   capsule has enough slack for different system font metrics. */
 .version-pill {
+  display: none;
   padding: 4px 9px;
   border-color: rgba(103, 232, 249, 0.2);
   background: rgba(6, 18, 30, 0.6);
@@ -4929,21 +4933,16 @@ body.sim-fullscreen .section > .container { position: static; z-index: auto; }
 
 /* ---------- responsive tuning for the v6.24 layer ---------- */
 
-/* The capsule must never spill past its own edge: drop the version pill as the
-   viewport narrows, tighten spacing, then collapse the links into the menu. */
-@media (max-width: 1366px) {
-  .version-pill { display: none; }
-  .site-header .header-inner { gap: 14px; }
-  .primary-nav a { padding: 7px 11px; }
-}
-
+/* The capsule must never spill past its own edge: tighten spacing, then
+   collapse the links into the existing menu button before the full nav + CTA
+   run out of room. Collapsing at 1260px leaves comfortable slack for wider
+   system font metrics at every desktop width. */
 @media (max-width: 1200px) {
-  .site-header .header-inner { gap: 12px; }
   .brand-copy small { display: none; }
   .primary-nav a { padding: 7px 9px; font-size: 0.78rem; }
 }
 
-@media (max-width: 1060px) {
+@media (max-width: 1260px) {
   .primary-nav { display: none; }
   .menu-toggle { display: grid; }
   .header-cta { display: none; }

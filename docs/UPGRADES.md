@@ -1,19 +1,37 @@
 # NEXUS AI upgrade notes
 
-This document records the v2 upgrade applied to the original single-page prototype, the v3 3D-map visual overhaul, the v4 distributed-architecture upgrade, the v5 physical-world/mission-AI upgrade, the v6 reusable drone-system extraction, the v6.1 performance/accessibility pass, the v6.2 scene-realism pass, the v6.3 street-and-block pass, the v6.19 AI-assistant pass, the v6.20 conversational-assistant pass, the v6.21 interface pass, the v6.21.1 dossier release, the v6.22 full-screen simulator, the v6.23 visual/motion polish, the v6.24 mission-dossier redesign with live 3D drones and the v6.24.1 header capsule fit. The app remains dependency-free at runtime: plain JavaScript, local fonts, a locally vendored Three.js r128 + GLTFLoader and one bundled CC BY 4.0 drone model.
+This document records the v2 upgrade applied to the original single-page prototype, the v3 3D-map visual overhaul, the v4 distributed-architecture upgrade, the v5 physical-world/mission-AI upgrade, the v6 reusable drone-system extraction, the v6.1 performance/accessibility pass, the v6.2 scene-realism pass, the v6.3 street-and-block pass, the v6.19 AI-assistant pass, the v6.20 conversational-assistant pass, the v6.21 interface pass, the v6.21.1 dossier release, the v6.22 full-screen simulator, the v6.23 visual/motion polish, the v6.24 mission-dossier redesign with live 3D drones, the v6.24.1 header capsule fit and the v6.24.2 header capsule overflow fix. The app remains dependency-free at runtime: plain JavaScript, local fonts, a locally vendored Three.js r128 + GLTFLoader and one bundled CC BY 4.0 drone model.
 
 The full engineering interpretation of the distributed work is in [`ARCHITECTURE.md`](ARCHITECTURE.md). The live simulator exposes its core state in the **Distributed architecture** strip below the metrics.
+
+## v6.24.2 — header capsule overflow fix
+
+Fixes the remaining "out of frame" header button at intermediate desktop widths.
+
+- **Version pill removed from the header flow** — the small `v6.24.x · interactive`
+  pill was the main source of overflow and could still appear just above the old
+  breakpoint. The version is already shown in the hero eyebrow and footer, so
+  the pill is now hidden at every width to leave reliable slack for different
+  system font metrics.
+- **Earlier nav collapse** — the full navigation now folds into the menu button
+  below 1260 px (previously 1060 px), before the nav links plus **Launch
+  simulator** CTA can exceed the capsule's inner width.
+- **Tighter, safer spacing** — the capsule gap is 12 px, nav links use 10 px
+  horizontal padding and the capsule reserves 18 px on the right, so the CTA
+  stays well inside the rounded end at all widths from 390 px to 2560 px.
 
 ## v6.24.1 — header capsule fit
 
 A small layout fix for the floating header on narrower desktops. No simulation
 or content changed.
 
-- **No more overflow** — the nav capsule could spill past its rounded edge
-  between roughly 900–1440 px, pushing the **Launch simulator** button outside
-  the capsule; it is now measured to fit at every width from 390 px to 1440 px.
-- **Tighter desktop spacing** — the gap and nav padding shrink slightly, and
-  the version pill is hidden below 1366 px so the full nav + CTA still fit.
+- **No more overflow** — the nav capsule could spill past its rounded edge at
+  narrower desktop widths, pushing the **Launch simulator** button outside the
+  capsule. The button now sits 16 px inside the capsule's right edge so it
+  clearly clears the rounded end.
+- **Comfortable slack** — the header gap and nav padding were trimmed slightly
+  and the version pill is hidden below 1600 px, leaving enough room for
+  different font metrics so the nav + CTA fit at every width from 390 px up.
 - **Intermediate widths** — below 1200 px the brand tagline is hidden, and
   below 1060 px the links collapse into the existing menu button (instead of
   waiting until 900 px) so the capsule never clips or overflows.
