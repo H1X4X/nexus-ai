@@ -2450,6 +2450,8 @@
     if (!opts.keepTape) {
       state.tape.length = 0;
       state.horizon = 0;
+      state.compare = null;
+      if (typeof renderCompare === "function") renderCompare();
     }
     state.paused = false;
     state.speed = 1;
@@ -4193,11 +4195,11 @@
           state.acting = null;
           logEvent(
             coord.splitBrainRisk
-              ? "Split-brain guard blocked promotion - coordinator heartbeat path still ambiguous"
-              : "Quorum not reached (" + coord.quorum + "/" + CFG.quorumNeeded + ") - promotion blocked",
+              ? "Split-brain guard blocked promotion — coordinator heartbeat path still ambiguous"
+              : "Quorum not reached (" + coord.quorum + "/" + CFG.quorumNeeded + ") — promotion blocked",
             "bad"
           );
-          auditEvent("BKUP", "promote", "rejected - " + (coord.splitBrainRisk ? "split-brain risk" : "no quorum"));
+          auditEvent("BKUP", "promote", "rejected · " + (coord.splitBrainRisk ? "split-brain risk" : "no quorum"));
           toast("Backup promotion held back. Drones remain on independent local safety.", "warn");
         } else if (state.backup.active) {
           state.acting = "BKUP";
@@ -4205,12 +4207,12 @@
           coord.term++;
           coord.lastTransition = state.time;
           state.stats.failovers++;
-          logEvent("Backup AI promoted - term " + coord.term + ", epoch " + coord.epoch + ", quorum " + coord.quorum, "ok");
-          auditEvent("BKUP", "promote", "accepted - term " + coord.term + " epoch " + coord.epoch);
+          logEvent("Backup AI promoted — term " + coord.term + ", epoch " + coord.epoch + ", quorum " + coord.quorum, "ok");
+          auditEvent("BKUP", "promote", "accepted · term " + coord.term + " epoch " + coord.epoch);
           toast("Backup AI is now primary. Shared state was preserved.", "ok");
         } else {
           state.acting = null;
-          logEvent("No backup available - local coordinators keeping the network alive", "bad");
+          logEvent("No backup available — local coordinators keeping the network alive", "bad");
           auditEvent("NETWORK", "handover", "no standby coordinator");
           toast("No central coordinator. Local groups are buffering safely.", "warn");
         }

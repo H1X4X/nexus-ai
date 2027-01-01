@@ -353,3 +353,57 @@ test("running Compare twice gives identical numbers with packets and coverage la
   const r2 = appB.runComparison();
   assert.deepEqual(JSON.parse(JSON.stringify(r2)), JSON.parse(JSON.stringify(r1)), "compare is deterministic across fresh boots");
 });
+
+test("normal resets clear compare results but compare replays do not", () => {
+  {
+    const { app } = loadApp();
+    bootScenario(app, "mesh", 42);
+    stepTo(app, 1);
+    const result = app.runComparison();
+    assert.ok(result);
+    assert.ok(app.state.compare);
+    app.resetSim(); // normal reset
+    assert.equal(app.state.compare, null);
+  }
+
+  {
+    const { app } = loadApp();
+    bootScenario(app, "mesh", 42);
+    stepTo(app, 1);
+    app.runComparison();
+    assert.ok(app.state.compare);
+    app.resetSim({ scenario: "main", silent: true }); // scenario change
+    assert.equal(app.state.compare, null);
+  }
+
+  {
+    const { app } = loadApp();
+    bootScenario(app, "mesh", 42);
+    stepTo(app, 1);
+    app.runComparison();
+    assert.ok(app.state.compare);
+    app.resetSim({ map: "flood", silent: true }); // map change
+    assert.equal(app.state.compare, null);
+  }
+
+  {
+    const { app } = loadApp();
+    bootScenario(app, "mesh", 42);
+    stepTo(app, 1);
+    app.runComparison();
+    assert.ok(app.state.compare);
+    app.resetSim({ situation: "storm", silent: true }); // situation change
+    assert.equal(app.state.compare, null);
+  }
+
+  {
+    const { app } = loadApp();
+    bootScenario(app, "mesh", 42);
+    stepTo(app, 1);
+    app.runComparison();
+    assert.ok(app.state.compare);
+    app.replayRunTo(app.state.step, true); // keepTape replay used by compare
+    assert.ok(app.state.compare, "keepTape replay must not clear compare");
+  }
+});
+
