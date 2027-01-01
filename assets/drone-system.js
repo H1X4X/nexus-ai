@@ -959,6 +959,12 @@
       ctx.observations = ensureArray(ctx.observations);
       ctx.observations.push(record);
       if (ctx.observations.length > this.config.maxObservations) ctx.observations.shift();
+      ctx.stats.deliveredObservations = (ctx.stats.deliveredObservations || 0) + 1;
+      const delay = Math.max(0, (Number.isFinite(ctx.time) ? ctx.time : (record.at || 0)) - (record.at || 0));
+      ctx.stats.deliveryDelaySum = (ctx.stats.deliveryDelaySum || 0) + delay;
+      if (ctx.stats.firstDetectionAt === null || ctx.stats.firstDetectionAt === undefined) {
+        ctx.stats.firstDetectionAt = Number.isFinite(ctx.time) ? ctx.time : record.at;
+      }
       return true;
     }
 

@@ -386,3 +386,26 @@ test("CI smoke tokens still exist", () => {
     assert.ok(js.includes(token), `JS missing smoke token ${token}`);
   }
 });
+
+test("compare mode UI and logic are wired", () => {
+  for (const id of ["run-compare", "compare-block", "compare-meta", "compare-body", "compare-note", "compare-report"]) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  for (const fn of ["runComparison", "renderCompare", "compareRows", "exportCompareReport", "captureCompareMetrics", "replayRunTo"]) {
+    assert.ok(new RegExp(`function ${fn}\\(`).test(js), `missing ${fn}()`);
+  }
+  assert.match(js, /el\.runCompare\)\s*el\.runCompare\.addEventListener\("click"/);
+  assert.match(js, /el\.compareReport\)\s*el\.compareReport\.addEventListener\("click",\s*exportCompareReport\)/);
+  assert.match(js, /state\.selfHealing/);
+  assert.match(js, /deliveredObservations/);
+  assert.match(js, /deliveryDelaySum/);
+  assert.match(js, /firstDetectionAt/);
+  assert.match(js, /Baseline disables mesh rerouting and coordinator failover/);
+  assert.match(js, /not yet delivered/i);
+  assert.match(js, /Average delivery delay/);
+  assert.match(css, /\.compare-block/);
+  assert.match(css, /\.compare-table/);
+  assert.match(css, /\.compare-better/);
+  const pkg = JSON.parse(read("package.json"));
+  assert.equal(pkg.scripts.test, "node --test tests/*.test.mjs");
+});

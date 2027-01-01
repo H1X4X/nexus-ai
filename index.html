@@ -562,6 +562,9 @@
           <button class="tool-button" id="run-snapshot" type="button" title="Download the current view as a PNG image" aria-label="Download PNG snapshot">
             <svg class="icon"><use href="#i-camera" /></svg><span>PNG</span>
           </button>
+          <button class="tool-button" id="run-compare" type="button" title="Replay this run twice (self-healing on vs baseline) and compare outcomes" aria-label="Compare self-healing vs baseline">
+            <svg class="icon"><use href="#i-chart" /></svg><span>Compare</span>
+          </button>
           <span class="run-note">Same seed + scenario = same run</span>
         </div>
       </div>
@@ -816,6 +819,30 @@
                 </div>
                 <ul class="scenario-check-list" id="scenario-check-list"></ul>
                 <p class="scenario-check-note" id="scenario-check-note"></p>
+              </div>
+              <div class="compare-block" id="compare-block" hidden>
+                <div class="compare-head">
+                  <span class="run-label">Compare mode</span>
+                  <div class="compare-head-actions">
+                    <span class="mono subtle" id="compare-meta">not run</span>
+                    <button class="tool-button compare-report-btn" id="compare-report" type="button" title="Export the comparison as a one-page printable report" aria-label="Export comparison report">
+                      <svg class="icon"><use href="#i-download" /></svg><span>Print report</span>
+                    </button>
+                  </div>
+                </div>
+                <p class="compare-note" id="compare-note">Replay the current run twice: self-healing on, then a baseline with no mesh rerouting and no coordinator failover.</p>
+                <div class="compare-table-wrap">
+                  <table class="compare-table" aria-label="Self-healing comparison">
+                    <thead>
+                      <tr>
+                        <th scope="col">Metric</th>
+                        <th scope="col">Self-healing ON</th>
+                        <th scope="col">Baseline (no mesh reroute / no failover)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="compare-body"></tbody>
+                  </table>
+                </div>
               </div>
             </section>
             <section class="ops-panel telemetry-panel">

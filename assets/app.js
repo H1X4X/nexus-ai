@@ -926,7 +926,7 @@
     pendingObservations: [],
     obsSeq: 0,
     auditSeq: 0,
-    stats: { packets: 0, failovers: 0, reconciliations: 0, observations: 0, expiredObservations: 0, staleRejected: 0 },
+    stats: { packets: 0, failovers: 0, reconciliations: 0, observations: 0, expiredObservations: 0, staleRejected: 0, deliveredObservations: 0, deliveryDelaySum: 0, firstDetectionAt: null },
     coordination: {
       term: 1,
       epoch: 1,
@@ -960,6 +960,15 @@
     history: [],
     historyAcc: 0,
     historyPackets: 0,
+    selfHealing: true,
+    compare: null,
+    metrics: {
+      connectedDroneSeconds: 0,
+      deliveredObs: 0,
+      deliveryDelaySum: 0,
+      deliveryDelayCount: 0,
+      firstDetectionAt: null
+    },
     focus: false,
     advanced: false,
     lowPower: false,
@@ -1221,11 +1230,14 @@
       edges.push({ a, b, kind });
     };
 
-    for (let i = 0; i < trustedDrones.length; i++) {
-      for (let j = i + 1; j < trustedDrones.length; j++) {
-        const a = trustedDrones[i];
-        const b = trustedDrones[j];
-        if (dist3(a.pos, b.pos) <= CFG.droneRange) pushEdge(a.id, b.id, "mesh");
+    const meshEnabled = state.selfHealing !== false;
+    if (meshEnabled) {
+      for (let i = 0; i < trustedDrones.length; i++) {
+        for (let j = i + 1; j < trustedDrones.length; j++) {
+          const a = trustedDrones[i];
+          const b = trustedDrones[j];
+          if (dist3(a.pos, b.pos) <= CFG.droneRange) pushEdge(a.id, b.id, "mesh");
+        }
       }
     }
 
@@ -1302,20 +1314,22 @@
 
     const groups = [];
     const liveKeys = new Set();
-    for (const members of components) {
-      if (members.every((id) => hops.has(id))) continue;
-      const key = members.slice().sort().join(",");
-      liveKeys.add(key);
-      if (!state.groupSince.has(key)) state.groupSince.set(key, state.time);
-      const sorted = members
-        .map((id) => state.drones.find((d) => d.id === id))
-        .sort((a, b) => b.battery - a.battery || a.idx - b.idx);
-      groups.push({
-        id: groups.length + 1,
-        members: members.slice().sort(),
-        leader: sorted[0].id,
-        since: state.groupSince.get(key)
-      });
+    if (meshEnabled) {
+      for (const members of components) {
+        if (members.every((id) => hops.has(id))) continue;
+        const key = members.slice().sort().join(",");
+        liveKeys.add(key);
+        if (!state.groupSince.has(key)) state.groupSince.set(key, state.time);
+        const sorted = members
+          .map((id) => state.drones.find((d) => d.id === id))
+          .sort((a, b) => b.battery - a.battery || a.idx - b.idx);
+        groups.push({
+          id: groups.length + 1,
+          members: members.slice().sort(),
+          leader: sorted[0].id,
+          since: state.groupSince.get(key)
+        });
+      }
     }
     for (const key of Array.from(state.groupSince.keys())) {
       if (!liveKeys.has(key)) state.groupSince.delete(key);
@@ -1510,6 +1524,12 @@
     scenarioCheckScore: $("#scenario-check-score"),
     scenarioCheckList: $("#scenario-check-list"),
     scenarioCheckNote: $("#scenario-check-note"),
+    compareBlock: $("#compare-block"),
+    compareMeta: $("#compare-meta"),
+    compareBody: $("#compare-body"),
+    compareNote: $("#compare-note"),
+    compareReport: $("#compare-report"),
+    runCompare: $("#run-compare"),
     runSeed: $("#run-seed"),
     runScenario: $("#run-scenario"),
     runClear: $("#run-clear"),
@@ -1952,6 +1972,7 @@
   /* ---------------- event log & toast ---------------- */
 
   function logEvent(message, tone) {
+    if (state.silentSim) return;
     state.log.push({
       at: Math.round(state.time * 10) / 10,
       clock: fmtClock(state.time),
@@ -1976,6 +1997,7 @@
   }
 
   function auditEvent(actor, action, result) {
+    if (state.silentSim) return;
     state.audit.push({
       id: "A" + String(++state.auditSeq).padStart(4, "0"),
       at: Math.round(state.time * 10) / 10,
@@ -1988,7 +2010,7 @@
   }
 
   function toast(message, tone) {
-    if (state.seeking) return;
+    if (state.silentSim || state.seeking) return;
     if (!el.stageToast) return;
     el.stageToast.textContent = message;
     el.stageToast.className = "stage-toast is-visible" + (tone ? " " + tone : "");
@@ -2000,6 +2022,7 @@
 
   function initLogs() {
     state.log.length = 0;
+    if (state.silentSim) return;
     if (!el.eventLog) return;
     el.eventLog.innerHTML = "";
     logEvent("Simulation online — 12 drones authenticated", "ok");
@@ -2414,6 +2437,11 @@
     if (opts.situation !== undefined) {
       state.situation = SITUATIONS[opts.situation] ? opts.situation : state.situation;
     }
+    if (opts.selfHealing !== undefined) {
+      state.selfHealing = !!opts.selfHealing;
+    } else if (!opts.keepTape) {
+      state.selfHealing = true;
+    }
     setSeed(state.seed);
     state.time = 0;
     state.step = 0;
@@ -2437,7 +2465,14 @@
     state.selected = null;
     state.view = "command";
     state.recall = false;
-    state.stats = { packets: 0, failovers: 0, reconciliations: 0, observations: 0, expiredObservations: 0, staleRejected: 0 };
+    state.stats = { packets: 0, failovers: 0, reconciliations: 0, observations: 0, expiredObservations: 0, staleRejected: 0, deliveredObservations: 0, deliveryDelaySum: 0, firstDetectionAt: null };
+    state.metrics = {
+      connectedDroneSeconds: 0,
+      deliveredObs: 0,
+      deliveryDelaySum: 0,
+      deliveryDelayCount: 0,
+      firstDetectionAt: null
+    };
     state.scenarioResult = null;
     state.orderRun = null;
     state.audit = [];
@@ -2977,6 +3012,7 @@
   }
 
   function updateRunMeta() {
+    if (state.silentSim) return;
     if (el.runSeed) el.runSeed.textContent = String(state.seed);
     if (el.runScenario) el.runScenario.textContent = scenarioLabel();
     if (el.runClock) el.runClock.textContent = fmtClock(state.time);
@@ -3199,6 +3235,7 @@
   // API; only the final state of a burst needs to be shareable.
   let syncURLTimer = 0;
   function syncURL() {
+    if (state.silentSim) return;
     if (syncURLTimer) clearTimeout(syncURLTimer);
     syncURLTimer = setTimeout(() => {
       syncURLTimer = 0;
@@ -3567,6 +3604,344 @@
     toast("Run exported as CSV — seed " + state.seed + ".", "ok");
   }
 
+  /* ---------------- Compare mode (self-healing ON vs baseline) ---------------- */
+
+  function cloneTape(entries) {
+    return (entries || []).map((e) => ({
+      step: e.step,
+      kind: e.kind,
+      arg: e.arg && typeof e.arg === "object" ? { ...e.arg } : e.arg,
+      applied: !!e.applied
+    }));
+  }
+
+  function coveragePercent() {
+    const cover = ensureCoverage();
+    let swept = 0;
+    for (let i = 0; i < cover.length; i++) if (cover[i] > -1e5) swept++;
+    return cover.length ? (swept / cover.length) * 100 : 0;
+  }
+
+  function captureCompareMetrics() {
+    const elapsed = state.time;
+    const totalDroneSeconds = CFG.count * Math.max(elapsed, 0);
+    const delivered = state.stats.deliveredObservations || 0;
+    const delaySum = state.stats.deliveryDelaySum || 0;
+    const undeliveredPending = state.pendingObservations.length;
+    const undeliveredOnboard = state.drones.reduce((sum, d) => {
+      const q = Array.isArray(d.localQueue) ? d.localQueue.length : 0;
+      return sum + q;
+    }, 0);
+    return {
+      elapsedSeconds: elapsed,
+      connectedPct: totalDroneSeconds > 0 ? (state.metrics.connectedDroneSeconds / totalDroneSeconds) * 100 : 100,
+      deliveredObservations: delivered,
+      lostObservations: (state.stats.expiredObservations || 0) + (state.stats.staleRejected || 0),
+      notYetDelivered: undeliveredPending + undeliveredOnboard,
+      avgDeliveryDelaySeconds: delivered > 0 ? delaySum / delivered : null,
+      firstDetectionSeconds: state.stats.firstDetectionAt == null ? null : state.stats.firstDetectionAt,
+      areaCoveredPct: coveragePercent()
+    };
+  }
+
+  function replayRunTo(targetStep, selfHealing) {
+    const stepSize = droneSystem.config.simStep;
+    const maxSteps = Math.round(SEEK_MAX_SECONDS / stepSize);
+    const goal = clamp(Math.round(Number(targetStep) || 0), 0, maxSteps);
+    resetSim({ keepTape: true, silent: true, selfHealing: selfHealing });
+    state.tapeCursor = 0;
+    for (const entry of state.tape) entry.applied = false;
+    state.replaying = true;
+    while (state.step < goal) updateSim(stepSize);
+    drainTape(state.step);
+    state.replaying = false;
+    return captureCompareMetrics();
+  }
+
+  function compareTargetStep() {
+    const minSteps = Math.round(120 / droneSystem.config.simStep);
+    return Math.max(state.step || 0, state.horizon || 0, minSteps);
+  }
+
+  function runComparison() {
+    if (state.drillActive) {
+      toast("Finish or reset the drill before comparing runs.", "warn");
+      return null;
+    }
+    const snap = {
+      seed: state.seed,
+      mapId: state.mapId,
+      situation: state.situation,
+      scenario: state.scenario,
+      selfHealing: state.selfHealing !== false,
+      tape: cloneTape(state.tape),
+      step: state.step,
+      horizon: state.horizon,
+      paused: state.paused,
+      speed: state.speed,
+      view: state.view,
+      selected: state.selected,
+      camGoal: {
+        yaw: state.camGoal.yaw,
+        pitch: state.camGoal.pitch,
+        dist: state.camGoal.dist,
+        target: state.camGoal.target.slice(),
+        auto: state.camGoal.auto
+      },
+      camera: {
+        yaw: state.camera.yaw,
+        pitch: state.camera.pitch,
+        dist: state.camera.dist,
+        target: state.camera.target.slice()
+      }
+    };
+
+    const targetStep = compareTargetStep();
+    const config = {
+      seed: snap.seed,
+      mapId: snap.mapId,
+      situation: snap.situation,
+      scenario: snap.scenario || "free",
+      inputs: snap.tape.length,
+      targetStep,
+      durationSeconds: Math.round(targetStep * droneSystem.config.simStep * 10) / 10
+    };
+
+    const prevSilent = state.silentSim;
+    const prevSeeking = state.seeking;
+    const prevReplaying = state.replaying;
+    state.seeking = true;
+    state.silentSim = true;
+    try {
+      state.tape = cloneTape(snap.tape);
+      const healing = replayRunTo(targetStep, true);
+
+      state.tape = cloneTape(snap.tape);
+      const baseline = replayRunTo(targetStep, false);
+
+      state.compare = { config, healing, baseline };
+    } finally {
+      // Restore live run exactly as before (full replay, including logs/audit).
+      state.silentSim = false;
+      state.replaying = false;
+      try {
+        state.selfHealing = snap.selfHealing;
+        state.tape = cloneTape(snap.tape);
+        replayRunTo(snap.step, snap.selfHealing);
+        state.horizon = snap.horizon;
+        state.paused = snap.paused;
+        state.speed = snap.speed;
+        state.selected = snap.selected;
+        state.camGoal.yaw = snap.camGoal.yaw;
+        state.camGoal.pitch = snap.camGoal.pitch;
+        state.camGoal.dist = snap.camGoal.dist;
+        state.camGoal.target = snap.camGoal.target.slice();
+        state.camGoal.auto = snap.camGoal.auto;
+        state.camera.yaw = snap.camera.yaw;
+        state.camera.pitch = snap.camera.pitch;
+        state.camera.dist = snap.camera.dist;
+        state.camera.target = snap.camera.target.slice();
+        if (state.view !== snap.view) setView(snap.view, true);
+      } finally {
+        state.silentSim = prevSilent;
+        state.seeking = prevSeeking;
+        state.replaying = prevReplaying;
+      }
+    }
+
+    updatePauseButton();
+    updateSpeedButtons();
+    updateUI(true);
+    updateRunMeta();
+    syncURL();
+    renderCompare();
+    render(performance.now() / 1000);
+    return state.compare;
+  }
+
+  function fmtMetricPct(v) {
+    return (Math.round(v * 10) / 10).toFixed(1) + "%";
+  }
+  function fmtMetricSec(v) {
+    if (v === null || v === undefined || !isFinite(v)) return "—";
+    return (Math.round(v * 10) / 10).toFixed(1) + "s";
+  }
+  function fmtMetricCount(v) {
+    return String(Math.round(Number(v) || 0));
+  }
+
+  function compareRows(result) {
+    const h = result.healing;
+    const b = result.baseline;
+    return [
+      {
+        label: "% of time drones stayed connected",
+        healing: fmtMetricPct(h.connectedPct),
+        baseline: fmtMetricPct(b.connectedPct),
+        better: h.connectedPct > b.connectedPct ? "healing" : b.connectedPct > h.connectedPct ? "baseline" : "tie"
+      },
+      {
+        label: "Observations delivered to shared map",
+        healing: fmtMetricCount(h.deliveredObservations) + " obs",
+        baseline: fmtMetricCount(b.deliveredObservations) + " obs",
+        better: h.deliveredObservations > b.deliveredObservations ? "healing" : b.deliveredObservations > h.deliveredObservations ? "baseline" : "tie"
+      },
+      {
+        label: "Observations lost (expired / stale-rejected)",
+        healing: fmtMetricCount(h.lostObservations) + " obs",
+        baseline: fmtMetricCount(b.lostObservations) + " obs",
+        better: h.lostObservations < b.lostObservations ? "healing" : b.lostObservations < h.lostObservations ? "baseline" : "tie"
+      },
+      {
+        label: "Observations not yet delivered at end (pending / buffered)",
+        healing: fmtMetricCount(h.notYetDelivered) + " obs",
+        baseline: fmtMetricCount(b.notYetDelivered) + " obs",
+        better: h.notYetDelivered < b.notYetDelivered ? "healing" : b.notYetDelivered < h.notYetDelivered ? "baseline" : "tie"
+      },
+      {
+        label: "Average delivery delay (delivered observations)",
+        healing: fmtMetricSec(h.avgDeliveryDelaySeconds) + " (n=" + fmtMetricCount(h.deliveredObservations) + ")",
+        baseline: fmtMetricSec(b.avgDeliveryDelaySeconds) + " (n=" + fmtMetricCount(b.deliveredObservations) + ")",
+        better: (h.avgDeliveryDelaySeconds == null ? Infinity : h.avgDeliveryDelaySeconds) < (b.avgDeliveryDelaySeconds == null ? Infinity : b.avgDeliveryDelaySeconds)
+          ? "healing"
+          : (b.avgDeliveryDelaySeconds == null ? Infinity : b.avgDeliveryDelaySeconds) < (h.avgDeliveryDelaySeconds == null ? Infinity : h.avgDeliveryDelaySeconds)
+            ? "baseline"
+            : "tie"
+      },
+      {
+        label: "Time to first detection (applied to shared map)",
+        healing: fmtMetricSec(h.firstDetectionSeconds),
+        baseline: fmtMetricSec(b.firstDetectionSeconds),
+        better: (h.firstDetectionSeconds == null ? Infinity : h.firstDetectionSeconds) < (b.firstDetectionSeconds == null ? Infinity : b.firstDetectionSeconds)
+          ? "healing"
+          : (b.firstDetectionSeconds == null ? Infinity : b.firstDetectionSeconds) < (h.firstDetectionSeconds == null ? Infinity : h.firstDetectionSeconds)
+            ? "baseline"
+            : "tie"
+      },
+      {
+        label: "Area covered (swept ground cells)",
+        healing: fmtMetricPct(h.areaCoveredPct),
+        baseline: fmtMetricPct(b.areaCoveredPct),
+        better: h.areaCoveredPct > b.areaCoveredPct ? "healing" : b.areaCoveredPct > h.areaCoveredPct ? "baseline" : "tie"
+      }
+    ];
+  }
+
+  function renderCompare() {
+    if (!el.compareBlock) return;
+    const result = state.compare;
+    if (!result) {
+      el.compareBlock.hidden = true;
+      return;
+    }
+    el.compareBlock.hidden = false;
+    const cfg = result.config;
+    if (el.compareMeta) {
+      el.compareMeta.textContent = "seed " + cfg.seed + " · " + fmtClock(cfg.durationSeconds);
+    }
+    if (el.compareNote) {
+      el.compareNote.textContent =
+        "Same run replayed twice (seed " + cfg.seed + ", " + cfg.scenario + ", " + cfg.mapId + "/" + cfg.situation +
+        ", " + cfg.inputs + " operator input" + (cfg.inputs === 1 ? "" : "s") + ", " +
+        (Math.round(cfg.durationSeconds * 10) / 10).toFixed(1) + "s simulated). " +
+        "Baseline disables mesh rerouting and coordinator failover. All record rows use observation units.";
+    }
+    if (!el.compareBody) return;
+    const rows = compareRows(result);
+    el.compareBody.innerHTML = rows.map((row) => {
+      const healClass = row.better === "healing" ? "compare-better" : row.better === "baseline" ? "compare-worse" : "compare-neutral";
+      const baseClass = row.better === "baseline" ? "compare-better" : row.better === "healing" ? "compare-worse" : "compare-neutral";
+      return "<tr>" +
+        '<td class="compare-metric">' + row.label + "</td>" +
+        '<td class="' + healClass + '">' + row.healing + "</td>" +
+        '<td class="' + baseClass + '">' + row.baseline + "</td>" +
+        "</tr>";
+    }).join("");
+  }
+
+  function exportCompareReport() {
+    const result = state.compare;
+    if (!result) {
+      toast("Run Compare first to generate a report.", "warn");
+      return;
+    }
+    const cfg = result.config;
+    const rows = compareRows(result);
+    const now = new Date().toISOString().replace("T", " ").replace(/\.\d+Z$/, " UTC");
+    const scenarioLabel = cfg.scenario === "free" ? "Free run" : (SCENARIOS[cfg.scenario] ? SCENARIOS[cfg.scenario].label : cfg.scenario);
+    const mapLabel = (MAPS[cfg.mapId] && MAPS[cfg.mapId].label) || cfg.mapId;
+    const situationLabel = (SITUATIONS[cfg.situation] && SITUATIONS[cfg.situation].label) || cfg.situation;
+    const rowHtml = rows.map((row) => (
+      "<tr><th scope=\"row\">" + row.label + "</th><td>" + row.healing + "</td><td>" + row.baseline + "</td></tr>"
+    )).join("");
+    const html = "<!doctype html>" +
+"<html lang=\"en\">" +
+"<head>" +
+"<meta charset=\"utf-8\">" +
+"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
+"<title>NEXUS AI Compare Report</title>" +
+"<style>" +
+"  :root { color-scheme: light; }" +
+"  * { box-sizing: border-box; }" +
+"  body { margin: 0; font-family: \"Segoe UI\", Arial, sans-serif; color: #14212b; background: #fff; line-height: 1.4; }" +
+"  main { max-width: 980px; margin: 0 auto; padding: 28px 28px 20px; }" +
+"  .eyebrow { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #0b7285; }" +
+"  h1 { margin: 0; font-size: 28px; line-height: 1.15; }" +
+"  .sub { margin: 8px 0 0; color: #415766; font-size: 13px; max-width: 78ch; }" +
+"  .meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 18px 0; }" +
+"  .meta div { padding: 10px 12px; border: 1px solid #d7e4ea; border-radius: 10px; background: #f7fbfd; }" +
+"  .meta dt { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #5a7282; margin-bottom: 4px; }" +
+"  .meta dd { margin: 0; font-size: 14px; font-weight: 600; color: #14212b; }" +
+"  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }" +
+"  th, td { padding: 10px 10px; border: 1px solid #d7e4ea; vertical-align: top; }" +
+"  thead th { background: #eef6f9; color: #18313f; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; text-align: left; }" +
+"  tbody th { text-align: left; font-weight: 600; color: #18313f; width: 44%; }" +
+"  td { text-align: right; font-variant-numeric: tabular-nums; }" +
+"  .note { margin-top: 14px; padding: 10px 12px; border-left: 4px solid #0b7285; background: #f7fbfd; color: #415766; font-size: 12px; }" +
+"  .foot { margin-top: 16px; display: flex; justify-content: space-between; gap: 12px; color: #5a7282; font-size: 11px; }" +
+"  @media print {" +
+"    body { background: #fff; }" +
+"    main { max-width: none; padding: 0; }" +
+"    .meta { grid-template-columns: repeat(4, minmax(0, 1fr)); }" +
+"    .note, .meta div, thead th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }" +
+"    @page { size: A4 portrait; margin: 14mm; }" +
+"  }" +
+"</style>" +
+"</head>" +
+"<body>" +
+"<main>" +
+"  <p class=\"eyebrow\">NEXUS AI / Command Center</p>" +
+"  <h1>Self-healing comparison report</h1>" +
+"  <p class=\"sub\">The same run was replayed twice with the same seed, map, situation, scenario and operator inputs: once with self-healing ON, and once as a baseline with no mesh rerouting and no coordinator failover.</p>" +
+"  <dl class=\"meta\">" +
+"    <div><dt>Seed</dt><dd>" + cfg.seed + "</dd></div>" +
+"    <div><dt>Duration</dt><dd>" + (Math.round(cfg.durationSeconds * 10) / 10).toFixed(1) + "s (" + fmtClock(cfg.durationSeconds) + ")</dd></div>" +
+"    <div><dt>Scenario</dt><dd>" + scenarioLabel + "</dd></div>" +
+"    <div><dt>Map / situation</dt><dd>" + mapLabel + " / " + situationLabel + "</dd></div>" +
+"  </dl>" +
+"  <table>" +
+"    <thead>" +
+"      <tr><th scope=\"col\">Metric</th><th scope=\"col\">Self-healing ON</th><th scope=\"col\">Baseline (no mesh reroute / no failover)</th></tr>" +
+"    </thead>" +
+"    <tbody>" + rowHtml + "</tbody>" +
+"  </table>" +
+"  <p class=\"note\"><strong>Definitions.</strong> \"Delivered\" counts observations applied to the shared map (not raw radio packet counts). \"Lost\" counts observations expired or stale-rejected. \"Not yet delivered\" counts observations still pending or buffered at the end of the replay window. Average delivery delay is shown with the delivered observation count (n). Area covered is the share of ground sweep cells visited at least once.</p>" +
+"  <div class=\"foot\"><span>Generated " + now + "</span><span>Operator inputs replayed: " + cfg.inputs + "</span></div>" +
+"</main>" +
+"<script>window.addEventListener('load', function () { window.print(); });<" + "/script>" +
+"</body>" +
+"</html>";
+    const report = window.open("", "_blank");
+    if (!report) {
+      downloadText(runFileName("compare-report.html"), "text/html", html);
+      toast("Popup blocked. Comparison report downloaded as HTML instead.", "warn");
+      return;
+    }
+    report.document.open();
+    report.document.write(html);
+    report.document.close();
+  }
+
   /* ---------------- PNG snapshot & view controls ---------------- */
 
   function downloadBlob(name, blob) {
@@ -3786,6 +4161,7 @@
     updateMapFeatures(dt);
     advanceOrder();
     stampCoverage(dt);
+    state.metrics.connectedDroneSeconds += state.connectedCount * dt;
 
     const coord = state.coordination;
     coord.heartbeats.MAIN = state.main.active ? 0 : coord.heartbeats.MAIN + dt;
@@ -3806,16 +4182,22 @@
       state.handoverTimer = Math.max(0, state.handoverTimer - dt);
       if (state.handoverTimer === 0) {
         const quorumOk = coord.quorum >= CFG.quorumNeeded;
-        if (coord.splitBrainRisk || !quorumOk) {
+        if (!state.selfHealing) {
+          coord.rejected++;
+          state.acting = null;
+          logEvent("Baseline mode: coordinator failover disabled, waiting for Main AI restore", "warn");
+          auditEvent("BKUP", "promote", "rejected - baseline mode (failover disabled)");
+          toast("Baseline mode: no coordinator failover. Waiting for Main AI restore.", "warn");
+        } else if (coord.splitBrainRisk || !quorumOk) {
           coord.rejected++;
           state.acting = null;
           logEvent(
             coord.splitBrainRisk
-              ? "Split-brain guard blocked promotion — coordinator heartbeat path still ambiguous"
-              : "Quorum not reached (" + coord.quorum + "/" + CFG.quorumNeeded + ") — promotion blocked",
+              ? "Split-brain guard blocked promotion - coordinator heartbeat path still ambiguous"
+              : "Quorum not reached (" + coord.quorum + "/" + CFG.quorumNeeded + ") - promotion blocked",
             "bad"
           );
-          auditEvent("BKUP", "promote", "rejected · " + (coord.splitBrainRisk ? "split-brain risk" : "no quorum"));
+          auditEvent("BKUP", "promote", "rejected - " + (coord.splitBrainRisk ? "split-brain risk" : "no quorum"));
           toast("Backup promotion held back. Drones remain on independent local safety.", "warn");
         } else if (state.backup.active) {
           state.acting = "BKUP";
@@ -3823,12 +4205,12 @@
           coord.term++;
           coord.lastTransition = state.time;
           state.stats.failovers++;
-          logEvent("Backup AI promoted — term " + coord.term + ", epoch " + coord.epoch + ", quorum " + coord.quorum, "ok");
-          auditEvent("BKUP", "promote", "accepted · term " + coord.term + " epoch " + coord.epoch);
+          logEvent("Backup AI promoted - term " + coord.term + ", epoch " + coord.epoch + ", quorum " + coord.quorum, "ok");
+          auditEvent("BKUP", "promote", "accepted - term " + coord.term + " epoch " + coord.epoch);
           toast("Backup AI is now primary. Shared state was preserved.", "ok");
         } else {
           state.acting = null;
-          logEvent("No backup available — local coordinators keeping the network alive", "bad");
+          logEvent("No backup available - local coordinators keeping the network alive", "bad");
           auditEvent("NETWORK", "handover", "no standby coordinator");
           toast("No central coordinator. Local groups are buffering safely.", "warn");
         }
@@ -3949,6 +4331,7 @@
   }
 
   function drawTelemetryChart() {
+    if (state.silentSim) return;
     const canvas = el.metricsChart;
     if (!canvas) return;
     const w = canvas.clientWidth;
@@ -5708,7 +6091,6 @@
 
   function stampCoverage(dt) {
     ensureCoverage();
-    if (!state.layers.coverage) return;
     state.coverAcc = (state.coverAcc || 0) + dt;
     if (state.coverAcc < COVER_STAMP) return;
     // Fixed cadence keeps the sweep deterministic at any frame rate.
@@ -10316,6 +10698,16 @@
     if (el.runExport) el.runExport.addEventListener("click", exportRunJSON);
     if (el.runCsv) el.runCsv.addEventListener("click", exportRunCSV);
     if (el.runSnapshot) el.runSnapshot.addEventListener("click", exportSnapshot);
+    if (el.runCompare) el.runCompare.addEventListener("click", () => {
+      if (el.runCompare) el.runCompare.disabled = true;
+      try {
+        const result = runComparison();
+        if (result) toast("Comparison ready: self-healing ON vs baseline.", "ok");
+      } finally {
+        if (el.runCompare) el.runCompare.disabled = false;
+      }
+    });
+    if (el.compareReport) el.compareReport.addEventListener("click", exportCompareReport);
     if (el.simStep) el.simStep.addEventListener("click", stepSimulation);
     if (el.simFocus) el.simFocus.addEventListener("click", toggleFocus);
     if (el.simFullscreen) el.simFullscreen.addEventListener("click", toggleSimFullscreen);
